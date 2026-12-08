@@ -1,0 +1,88 @@
+# سير عمل CI أول نسخة (P3.1 بخطة الجاهزية للـOpen Source). مكتوب يدوياً بناءً
+# على أوامر package.json الفعلية — لم يُشغَّل فعلياً على GitHub بعد (لا وصول
+# GitHub من بيئة التنفيذ التي كتبته). أول اعتماد عليه بـP6.2 (فحص clone نظيف)
+# يجب أن يتضمن تشغيله فعلياً والتحقق من اللون الأخضر قبل اعتباره بوابة إلزامية
+# لأي PR — لا تفترض نجاحه لمجرد صحة الصياغة.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-checks:
+    name: Typecheck + Lint + Unit tests (no live services)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm --prefix backend ci
+      # يشمل: typecheck, check:backend (tsc فقط), check:translations,
+      # check:feature-docs, check:api-contracts, test:unit — لا شيء منها يحتاج
+      # قاعدة بيانات أو شبكة خارجية.
+      - run: npm run check:fast
+      - run: npm run build
+      - run: npm run build:backend
+
+  integration:
+    name: API smoke tests (Postgres service)
+    runs-on: ubuntu-latest
+    needs: static-checks
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: amino
+          POSTGRES_PASSWORD: amino
+          POSTGRES_DB: amino_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://amino:amino@localhost:5432/amino_test
+      # قيم عالية عمداً — انظر backend/.env.test.example وdocs/testing.md
+      # (P2.4): AUTH_RATE_LIMIT_MAX الافتراضي (10) هو السبب الموثَّق لإخفاقات
+      # 429 بآخر تشغيل يدوي مسجَّل.
+      RATE_LIMIT_MAX: '5000'
+      AUTH_RATE_LIMIT_MAX: '500'
+      PORT: '8080'
+      CORS_ORIGIN: http://localhost:3000
+      SMTP_HOST: localhost
+      SMTP_PORT: '1025'
+      SMTP_FROM: no-reply@amino.local
+      PASSWORD_RESET_BASE_URL: http://localhost:3000/reset-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - run: npm --prefix backend ci
+      - run: npm --prefix backend run build
+      - run: npm --prefix backend run db:migrate
+      - name: Start backend
+        run: npm --prefix backend run start &
+      - name: Wait for backend /health
+        run: npx wait-on http://localhost:8080/health --timeout 30000
+      - run: npm run test:api
+
+  # ملاحظة: اختبارات Playwright (test:e2e) تحتاج أيضاً تشغيل الواجهة
+  # (vite preview) مع backend حي، وتثبيت متصفحات Playwright
+  # (`npx playwright install --with-deps`). لم تُضَف هنا بعد عمداً حتى يُتحقق
+  # أولاً من استقرار مهمة integration أعلاه (P3.1 يذكر هذا كخطوة تالية صريحة،
+  # لا إغفالاً).

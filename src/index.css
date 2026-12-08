@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+@theme {
+  --color-page: #070918;
+  --color-surface: #0c0f24;
+  --color-elevated: #181d3d;
+  --color-subtle: #222a52;
+  --color-secondary: #8d98ba;
+  --color-accent: #00f0d4;
+  --color-accent-hover: #00d8be;
+  --color-accent-light: #5eead4;
+  --color-badge-blue: #009bf9;
+  --color-gold: #f8b808;
+  --color-warning: #f59e0b;
+  --color-success: #22c55e;
+  --color-success-hover: #16a34a;
+  --color-accent-active: #00bda6;
+  --color-danger: #dc2626;
+  --color-disabled: #0c1b3a;
+  --color-gold-contrast: #7a4800;
+  --color-muted: #55638c;
+
+  --animate-fadeIn: fadeIn 0.2s ease-out forwards;
+
+  @keyframes fadeIn {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+}

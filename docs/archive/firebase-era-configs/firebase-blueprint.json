@@ -1,0 +1,57 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Registered user profile and metadata in the Amino community.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "displayName": { "type": "string", "maxLength": 50 },
+        "usernameLower": { "type": "string", "maxLength": 50 },
+        "aminoId": { "type": "string", "maxLength": 30 },
+        "aminoIdLower": { "type": "string", "maxLength": 30 },
+        "handle": { "type": "string", "maxLength": 30 },
+        "avatarUrl": { "type": "string" },
+        "bio": { "type": "string", "maxLength": 500 },
+        "coins": { "type": "number" },
+        "xp": { "type": "number" },
+        "level": { "type": "number" },
+        "notificationsEnabled": { "type": "boolean" },
+        "chatRequestsPermission": { "type": "string", "enum": ["everyone", "none"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "displayName"]
+    },
+    "Community": {
+      "title": "Community",
+      "description": "Amino Community hub document.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "maxLength": 100 },
+        "nameLower": { "type": "string", "maxLength": 100 },
+        "typeId": { "type": "string" },
+        "iconUrl": { "type": "string" },
+        "coverUrl": { "type": "string" },
+        "description": { "type": "string", "maxLength": 1000 },
+        "rules": { "type": "string", "maxLength": 2000 },
+        "membersCount": { "type": "number" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["name", "nameLower", "createdBy", "membersCount"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profile document owned by the respective user."
+    },
+    "/communities/{communityId}": {
+      "schema": { "$ref": "#/entities/Community" },
+      "description": "Community document readable by all and managed by creator/members."
+    }
+  }
+}

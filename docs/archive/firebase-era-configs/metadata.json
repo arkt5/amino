@@ -1,0 +1,6 @@
+{
+  "name": "Amino Community Web",
+  "description": "A full-featured Amino-style social community platform with authentication, communities, posts, and real-time chat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

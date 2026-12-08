@@ -1,0 +1,18 @@
+# فحص تحديثات تبعيات تلقائي (P3.2). لم يُفعَّل/يُختبر فعلياً على GitHub بعد —
+# يحتاج دمج المستودع بـGitHub أولاً (P6.1).
+version: 2
+updates:
+  - package-ecosystem: 'npm'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+  - package-ecosystem: 'npm'
+    directory: '/backend'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+    schedule:
+      interval: 'weekly'

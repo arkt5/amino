@@ -1,0 +1,1001 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Shared helper: whether `uid` holds a leadership role (owner or curator) in
+    // `communityId` — used by chat ownership claim/transfer below, and by the
+    // private-chat creation rule further down (replacing its own inline check
+    // of the same condition, once this helper existed to duplicate anyway).
+    function isCommunityLeader(communityId, uid) {
+      return exists(/databases/$(database)/documents/communities/$(communityId)/roles/$(uid)) &&
+        get(/databases/$(database)/documents/communities/$(communityId)/roles/$(uid)).data.role in ['owner', 'curator'];
+    }
+
+    // Shared helper: whether the caller is a member of `communityId` — the
+    // membership doc lives under the caller's OWN user path (owner-written, see
+    // `users/{userId}/memberships` below). Used by the posts system rules.
+    function isCommunityMember(communityId) {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId));
+    }
+
+    // Shared helper: shape validation for a NEW community post (posts system,
+    // docs/security-spec.md section 11). Per-type field whitelists via
+    // `keys().hasOnly`, size caps, counters must start at zero, and `createdAt`
+    // must be within +-10 minutes of server time (blocks future-dated posts
+    // that would pin themselves to the top of the newest-first feed).
+    // Deep structure of poll `options` / blog `blocks` cannot be validated by
+    // rules (no iteration) — see the "cannot enforce" list in the spec.
+    function validNewPost(d, uid) {
+      return d.authorId == uid &&
+        d.createdAt is number &&
+        d.createdAt <= request.time.toMillis() + 600000 &&
+        d.createdAt >= request.time.toMillis() - 600000 &&
+        d.likesCount == 0 &&
+        d.commentsCount == 0 &&
+        d.title is string && d.title.size() <= 120 &&
+        (
+          (
+            d.type == 'image' &&
+            d.keys().hasOnly(['type', 'authorId', 'createdAt', 'likesCount', 'commentsCount', 'title', 'imageUrls']) &&
+            d.imageUrls is list && d.imageUrls.size() >= 1 && d.imageUrls.size() <= 10
+          ) ||
+          (
+            d.type == 'question' &&
+            d.keys().hasOnly(['type', 'authorId', 'createdAt', 'likesCount', 'commentsCount', 'title', 'description', 'imageUrls', 'bgColorKey']) &&
+            d.title.size() >= 1 &&
+            d.get('description', '') is string && d.get('description', '').size() <= 2000 &&
+            d.get('imageUrls', []) is list && d.get('imageUrls', []).size() <= 10 &&
+            d.get('bgColorKey', 'none') in ['none', 'accent', 'badge-blue', 'success', 'gold', 'warning', 'danger', 'elevated']
+          ) ||
+          (
+            d.type == 'poll' &&
+            d.keys().hasOnly(['type', 'authorId', 'createdAt', 'likesCount', 'commentsCount', 'title', 'description', 'options', 'endsAt', 'optionVotes', 'votesTotal']) &&
+            d.title.size() >= 1 &&
+            d.get('description', '') is string && d.get('description', '').size() <= 2000 &&
+            d.options is list && d.options.size() >= 2 && d.options.size() <= 10 &&
+            d.endsAt is number && d.endsAt > d.createdAt && d.endsAt <= d.createdAt + 2592000000 &&
+            d.optionVotes is map && d.optionVotes.size() == d.options.size() &&
+            d.optionVotes.values().hasOnly([0]) &&
+            d.votesTotal == 0
+          ) ||
+          (
+            d.type == 'blog' &&
+            d.keys().hasOnly(['type', 'authorId', 'createdAt', 'likesCount', 'commentsCount', 'title', 'coverUrl', 'blocks']) &&
+            d.title.size() >= 1 &&
+            d.get('coverUrl', '') is string && d.get('coverUrl', '').size() <= 1000 &&
+            d.blocks is list && d.blocks.size() >= 1 && d.blocks.size() <= 200
+          )
+        );
+    }
+
+    // Shared helper: a public chat's current host — `hostId` if ownership
+    // transfer/claim has ever touched this chat, else `createdBy` (see
+    // ChatEntity.hostId / chatService.getChatHostId, same fallback). Used by
+    // the `members`/`messages`/`bans` subcollection rules below, which need
+    // to look up the PARENT chat doc's host from inside a different
+    // document's rule (unlike the chats/{chatId} update rule itself, which
+    // already has `resource.data` for free and doesn't need this get()).
+    function chatHostId(communityId, chatId) {
+      let chatData = get(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)).data;
+      return chatData.get('hostId', chatData.createdBy);
+    }
+
+    // Shared helper: whether `uid` currently holds co-host status on this
+    // chat (accepted, not merely invited — see ChatMember.isCoHost).
+    function isChatCoHost(communityId, chatId, uid) {
+      let memberPath = /databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)/members/$(uid);
+      return exists(memberPath) && get(memberPath).data.get('isCoHost', false) == true;
+    }
+
+    // Shared helper: whether `uid` is currently serving an active ban on
+    // this chat (see the `bans` subcollection below) — an expired ban doc
+    // left in place (no cleanup write) is correctly treated as not-banned.
+    function isChatBanned(communityId, chatId, uid) {
+      let banPath = /databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)/bans/$(uid);
+      return exists(banPath) && get(banPath).data.bannedUntil > request.time.toMillis();
+    }
+
+    // Shared helper: whether this chat is a public chat — co-host, kick/ban,
+    // and ownership transfer/claim are ALL public-chats-only features (see
+    // docs/security-spec.md §10). Used by the `members`/`bans` subcollection
+    // rules, which need this from a document other than the chat doc itself
+    // (security review finding: without this, a PRIVATE chat's creator —
+    // who also satisfies chatHostId() via the createdBy fallback — could
+    // kick, ban, or co-host-invite the other participant in their own 1-1
+    // conversation, none of which this feature was ever meant to touch).
+    function isPublicChat(communityId, chatId) {
+      return get(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)).data.type == 'public';
+    }
+
+    // Shared helper: whether `requesterUid` is allowed to open a private chat with
+    // `targetUid`, per the target's own chatRequestPolicy on their user document
+    // ('all' | 'following' | 'off', defaults to 'all' if unset). Used only by the
+    // private chat creation rule below — leader bypass is handled separately there.
+    function chatRequestAllowed(targetUid, requesterUid) {
+      let policy = get(/databases/$(database)/documents/users/$(targetUid)).data.get('chatRequestPolicy', 'all');
+      return policy == 'all' ||
+        (
+          policy == 'following' &&
+          exists(/databases/$(database)/documents/users/$(targetUid)/following/$(requesterUid))
+        );
+    }
+
+    // Users collection
+    match /users/{userId} {
+      // Public read access for user profiles across search, communities, and details
+      allow read: if true;
+      // User can only create or delete their own profile document
+      allow create, delete: if request.auth != null && request.auth.uid == userId;
+
+      // User update:
+      // Case 1: Owner updating own profile document (with strict validation preventing XP/Level tampering)
+      // Case 2: Another authenticated user updating ONLY stats.followersCount by +1 or -1,
+      //         strictly tied via existsAfter to adding or removing themselves from /users/{userId}/followers/{auth.uid}
+      allow update: if request.auth != null && (
+        // Case 1: The document owner
+        (
+          request.auth.uid == userId &&
+          (
+            !('xp' in request.resource.data) || !('xp' in resource.data) || (
+              request.resource.data.xp >= resource.data.xp &&
+              request.resource.data.xp <= resource.data.xp + 100
+            )
+          ) &&
+          (
+            !('level' in request.resource.data) || (
+              request.resource.data.level <= 20 &&
+              (!('level' in resource.data) || request.resource.data.level >= resource.data.level)
+            )
+          )
+        ) ||
+        // Case 2: Another user updating followers count atomically during follow/unfollow
+        (
+          request.auth.uid != userId &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stats', 'updatedAt']) &&
+          request.resource.data.stats.diff(resource.data.get('stats', {})).affectedKeys().hasOnly(['followersCount']) &&
+          // Protect other fields inside stats map from tampering
+          (
+            (!('followingCount' in request.resource.data.stats) && !('followingCount' in resource.data.get('stats', {}))) ||
+            (request.resource.data.stats.followingCount == resource.data.get('stats', {}).followingCount)
+          ) &&
+          (
+            (!('postsCount' in request.resource.data.stats) && !('postsCount' in resource.data.get('stats', {}))) ||
+            (request.resource.data.stats.postsCount == resource.data.get('stats', {}).postsCount)
+          ) &&
+          // followersCount must change by strictly +1 (with existsAfter) or -1 (with !existsAfter)
+          (
+            (
+              request.resource.data.stats.followersCount == resource.data.get('stats', {}).get('followersCount', 0) + 1 &&
+              existsAfter(/databases/$(database)/documents/users/$(userId)/followers/$(request.auth.uid))
+            ) ||
+            (
+              request.resource.data.stats.followersCount == resource.data.get('stats', {}).get('followersCount', 0) - 1 &&
+              !existsAfter(/databases/$(database)/documents/users/$(userId)/followers/$(request.auth.uid))
+            )
+          )
+        )
+      );
+
+      // Subcollection: memberships (communities joined or created by user)
+      match /memberships/{communityId} {
+        allow read: if true;
+        // User can create or delete their own membership record
+        allow create, delete: if request.auth != null && request.auth.uid == userId;
+
+        // Update: two disjoint cases.
+        // (a) Owner updates own membership record with strict XP and Level tamper-resistance:
+        //     1. XP cannot decrease. 2. XP increase per single write capped at +100.
+        //     3. Level cannot exceed 20 and cannot decrease.
+        // (b) Another user updates ONLY followersCount by +1/-1, tied atomically to the
+        //     existence of their own communityFollowers record on THIS membership doc —
+        //     same pattern as the global `users/{uid}.stats.followersCount` rule.
+        allow update: if request.auth != null && (
+          (
+            request.auth.uid == userId &&
+            (
+              !('xp' in request.resource.data) || !('xp' in resource.data) || (
+                request.resource.data.xp >= resource.data.xp &&
+                request.resource.data.xp <= resource.data.xp + 100
+              )
+            ) &&
+            (
+              !('level' in request.resource.data) || (
+                request.resource.data.level <= 20 &&
+                (!('level' in resource.data) || request.resource.data.level >= resource.data.level)
+              )
+            )
+          ) ||
+          (
+            request.auth.uid != userId &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followersCount']) &&
+            (
+              (
+                request.resource.data.followersCount == resource.data.get('followersCount', 0) + 1 &&
+                existsAfter(/databases/$(database)/documents/users/$(userId)/memberships/$(communityId)/communityFollowers/$(request.auth.uid))
+              ) ||
+              (
+                request.resource.data.followersCount == resource.data.get('followersCount', 0) - 1 &&
+                !existsAfter(/databases/$(database)/documents/users/$(userId)/memberships/$(communityId)/communityFollowers/$(request.auth.uid))
+              )
+            )
+          )
+        );
+
+        // Subcollection: communityFollowing (members THIS user follows within this one community)
+        match /communityFollowing/{targetId} {
+          allow read: if true;
+          allow write: if request.auth != null && request.auth.uid == userId;
+        }
+
+        // Subcollection: communityFollowers (members following THIS user within this one community)
+        // A follower can only add/remove themselves from this target's community-followers list.
+        match /communityFollowers/{followerId} {
+          allow read: if true;
+          allow write: if request.auth != null && request.auth.uid == followerId;
+        }
+
+        // Subcollection: likedPosts — the caller's own "I liked this post" markers
+        // (posts system). Single source of truth for like state AND the anchor the
+        // post's `likesCount` rule ties to via existsAfter (same shape as
+        // communityFollowers -> followersCount above). Readable by any signed-in
+        // user (also served through the collection-group rule below for the "who
+        // liked" list); written only by the owner, create-only-with-fixed-shape
+        // and never updated — a like is its existence.
+        match /likedPosts/{postId} {
+          allow read: if request.auth != null;
+          allow create: if request.auth != null && request.auth.uid == userId &&
+            isCommunityMember(communityId) &&
+            request.resource.data.keys().hasOnly(['uid', 'postId', 'communityId', 'likedAt']) &&
+            request.resource.data.uid == userId &&
+            request.resource.data.postId == postId &&
+            request.resource.data.communityId == communityId &&
+            request.resource.data.likedAt is number &&
+            // Two-way tie (security review 2026-09-19): the marker can only be created
+            // in the SAME batch that raises the post's likesCount by exactly 1
+            // (net effect: pre-batch get() vs post-batch getAfter()), and only for a
+            // post that exists. Without this, a marker could be created/deleted alone
+            // and the one-way tie from the post rule farmed to inflate or deflate
+            // anyone's counter.
+            exists(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)) &&
+            getAfter(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.likesCount ==
+              get(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.likesCount + 1;
+          // Deleting the marker likewise requires the same batch to lower the counter by
+          // exactly 1 — except when the post itself is gone (orphan cleanup).
+          allow delete: if request.auth != null && request.auth.uid == userId &&
+            (
+              !exists(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)) ||
+              getAfter(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.likesCount ==
+                get(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.likesCount - 1
+            );
+          allow update: if false;
+        }
+
+        // Subcollection: savedPosts — private bookmarks, owner only (read + write).
+        match /savedPosts/{postId} {
+          allow read: if request.auth != null && request.auth.uid == userId;
+          allow create: if request.auth != null && request.auth.uid == userId &&
+            request.resource.data.keys().hasOnly(['postId', 'savedAt']) &&
+            request.resource.data.postId == postId &&
+            request.resource.data.savedAt is number;
+          allow delete: if request.auth != null && request.auth.uid == userId;
+          allow update: if false;
+        }
+
+        // Subcollection: pollVotes — the caller's one vote per poll (doc id = post id, so
+        // a second vote is impossible: create-only, no update/delete). Voting is refused
+        // once the poll's `endsAt` has passed, on a non-poll post, or for an option id
+        // that isn't one of the poll's options. The poll's counters tie to this doc.
+        match /pollVotes/{postId} {
+          allow read: if request.auth != null && request.auth.uid == userId;
+          allow create: if request.auth != null && request.auth.uid == userId &&
+            isCommunityMember(communityId) &&
+            request.resource.data.keys().hasOnly(['postId', 'communityId', 'optionId', 'votedAt']) &&
+            request.resource.data.postId == postId &&
+            request.resource.data.communityId == communityId &&
+            request.resource.data.optionId is string &&
+            request.resource.data.votedAt is number &&
+            exists(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)) &&
+            get(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.type == 'poll' &&
+            get(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.endsAt > request.time.toMillis() &&
+            request.resource.data.optionId in get(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.optionVotes.keys() &&
+            // Two-way tie: the vote marker exists only alongside a net +1 on votesTotal
+            // (also defeats a batch that updates the poll twice for one marker).
+            getAfter(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.votesTotal ==
+              get(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.votesTotal + 1;
+          allow update, delete: if false;
+        }
+      }
+
+      // Subcollection: following (users that userId is following) — global, cross-community.
+      match /following/{targetUserId} {
+        allow read: if true;
+        allow write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Subcollection: followers (users following this userId) — global, cross-community.
+      // A follower can only add or remove themselves from this target user's followers list
+      match /followers/{followerUserId} {
+        allow read: if true;
+        allow write: if request.auth != null && request.auth.uid == followerUserId;
+      }
+    }
+
+    // Collection Group rule for `memberships` — REQUIRED separately from the nested
+    // `match /users/{userId}/memberships/{communityId}` rule above. Firestore does not
+    // apply nested subcollection rules to collectionGroup() queries; only a top-level
+    // `{path=**}` match is evaluated for those. Read-only, same openness as the nested
+    // rule (public read) — no write rule here, so writes remain governed exclusively by
+    // the nested rule's owner-only create/update/delete above.
+    match /{path=**}/memberships/{membershipId} {
+      allow read: if true;
+    }
+
+    // Collection Group rule for `members` (chat memberships) — REQUIRED separately
+    // from the nested `match /communities/{communityId}/chats/{chatId}/members/{userId}`
+    // rule below, for the same reason as `memberships` above: collectionGroup()
+    // queries only see top-level `{path=**}` rules. Used ONLY by
+    // chatService.getMyChatsInCommunity (chat hub / "my chats"), which always
+    // filters `where('uid','==', <the querying user's own uid>)`.
+    //
+    // Restricted to the querying user's OWN membership docs
+    // (`resource.data.uid == request.auth.uid`) — deliberately NOT an
+    // `exists()` check on the parent chat doc (tried first, see
+    // docs/security-spec.md): a dynamic exists()/get() call built from the
+    // `{path=**}` wildcard was empirically rejected by Firestore for actual
+    // collectionGroup() list queries every time (verified live, including
+    // with zero `where` filters at all — not a where-clause interaction),
+    // even though the identical exists() check works fine for normal
+    // single-collection reads. This uid-match pattern is the standard,
+    // documented-working shape for "list only your own docs via
+    // collectionGroup" instead.
+    //
+    // This does narrow what's protected here versus the nested rule below:
+    // a user who WAS a member of a since-deleted chat can still read their
+    // OWN now-orphaned membership doc via this collectionGroup path (not
+    // anyone else's, and not the chat's messages — both stay fully gated by
+    // the nested rules, confirmed live). Reading a record of your own past
+    // membership isn't a disclosure to a third party, so this residual case
+    // is accepted rather than solved by a mechanism that doesn't actually work.
+    match /{path=**}/members/{memberId} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
+    // Collection Group rule for `likedPosts` — REQUIRED separately from the nested rule
+    // above (collectionGroup() queries only see top-level `{path=**}` rules). Used ONLY
+    // by postService.getPostLikers ("who liked" list on a post detail), which filters
+    // `where('postId','==', <post id>)`. Read-only, signed-in users: the fields are
+    // uid/postId/communityId/likedAt — the same information the post itself shows
+    // publicly (who liked it). Writes stay governed by the nested owner-only rule.
+    match /{path=**}/likedPosts/{likeId} {
+      allow read: if request.auth != null;
+    }
+
+    // Communities collection
+    match /communities/{communityId} {
+      // Public read access for community discovery, browsing, and search
+      allow read: if true;
+
+      // Community creation: authenticated user must be the creator
+      allow create: if request.auth != null && request.resource.data.createdBy == request.auth.uid;
+
+      // Community update:
+      // (a) Community creator/owner can update full content
+      // (b) Non-creator members can ONLY update membersCount (strictly by +1 or -1) and updatedAt,
+      //     and the counter change is atomically tied to the actual existence of their membership record
+      allow update: if request.auth != null && (
+        (resource.data.createdBy == request.auth.uid) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membersCount', 'updatedAt']) &&
+          (
+            (
+              request.resource.data.membersCount == resource.data.membersCount + 1 &&
+              existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId))
+            ) ||
+            (
+              request.resource.data.membersCount == resource.data.membersCount - 1 &&
+              !existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId))
+            )
+          )
+        )
+      );
+
+      // Community deletion: only creator can delete
+      allow delete: if request.auth != null && resource.data.createdBy == request.auth.uid;
+
+      // ==========================================
+      // ROLES SUBCOLLECTION (Source of truth for community roles)
+      // ==========================================
+      match /roles/{userId} {
+        // Public read so any client can verify badges and permissions
+        allow read: if true;
+
+        // Creation:
+        // Case 1: Initial owner role created when community is created (using getAfter for community doc in same batch)
+        // Case 2: Community owner assigning role to another member (community exists, using get)
+        allow create: if request.auth != null && (
+          // Initial creation of owner role during community creation batch
+          (
+            resource == null &&
+            request.resource.data.role == 'owner' &&
+            userId == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/communities/$(communityId)).data.createdBy == request.auth.uid
+          ) ||
+          // Existing community owner assigning a role to someone else
+          (
+            userId != request.auth.uid &&
+            get(/databases/$(database)/documents/communities/$(communityId)).data.createdBy == request.auth.uid
+          )
+        );
+
+        // Update: Only existing community owner can update roles of others (cannot modify their own role)
+        allow update: if request.auth != null &&
+          userId != request.auth.uid &&
+          get(/databases/$(database)/documents/communities/$(communityId)).data.createdBy == request.auth.uid;
+
+        // Delete: Only existing community owner can remove role of others (cannot delete their own owner role)
+        allow delete: if request.auth != null &&
+          userId != request.auth.uid &&
+          get(/databases/$(database)/documents/communities/$(communityId)).data.createdBy == request.auth.uid;
+      }
+
+      // ==========================================
+      // PRESENCE SUBCOLLECTION (online-members heartbeat, per community)
+      // ==========================================
+      match /presence/{userId} {
+        // Read: any current community member — needed to compute "who's online"
+        // for the online-members list/badge (client filters by lastActiveAt).
+        allow read: if request.auth != null &&
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId));
+
+        // Create/update (self only): a heartbeat doc, exactly two fields, `uid`
+        // fixed to the document id (never spoofable to another member's
+        // presence). No `serverTimestamp()` per CLAUDE.md's governing time rule —
+        // `lastActiveAt` is a plain client epoch-ms number, same as every other
+        // timestamp field in this project.
+        allow create, update: if request.auth != null &&
+          request.auth.uid == userId &&
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId)) &&
+          request.resource.data.keys().hasOnly(['uid', 'lastActiveAt']) &&
+          request.resource.data.uid == userId &&
+          request.resource.data.lastActiveAt is number;
+
+        // Delete (self only, going offline / leaving the page) — a separate
+        // rule from create/update above: `request.resource` doesn't exist on a
+        // delete request, so folding this into one `allow write` would evaluate
+        // `request.resource.data` on nothing and reject every delete outright.
+        allow delete: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // ==========================================
+      // POSTS SUBCOLLECTION (community posts: image / question / poll / blog)
+      // ==========================================
+      match /posts/{postId} {
+        // Read: any signed-in user (visitors can browse a community before joining).
+        allow read: if request.auth != null;
+
+        // Create: a community member, as themselves, with a per-type validated shape
+        // and zeroed counters (see validNewPost above).
+        allow create: if isCommunityMember(communityId) && validNewPost(request.resource.data, request.auth.uid);
+
+        // Delete: the author, or a community leader (owner/curator). Comments and
+        // markers under it are NOT cascade-deleted (same accepted decision as chat
+        // deletion, docs/backend-migration.md section 11): the comments read rule
+        // below requires the parent post to exist, so orphans are unreadable.
+        allow delete: if request.auth != null &&
+          (resource.data.authorId == request.auth.uid || isCommunityLeader(communityId, request.auth.uid));
+
+        // Update: NEVER content — only the three counter families, each by a member and
+        // each tied atomically (existsAfter/getAfter, same technique as membersCount and
+        // followersCount) to the document the actor writes in the SAME batch.
+        allow update: if isCommunityMember(communityId) && (
+          // (a) likesCount +-1, tied to the actor's own likedPosts marker. The +1 case
+          //     also requires the marker to be NEW (idempotence: replaying the same +1
+          //     with the marker already there is refused); the -1 case requires it to
+          //     have existed and be gone.
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount']) &&
+            request.resource.data.likesCount >= 0 &&
+            (
+              (
+                request.resource.data.likesCount == resource.data.likesCount + 1 &&
+                !exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId)/likedPosts/$(postId)) &&
+                existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId)/likedPosts/$(postId))
+              ) ||
+              (
+                request.resource.data.likesCount == resource.data.likesCount - 1 &&
+                exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId)/likedPosts/$(postId)) &&
+                !existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId)/likedPosts/$(postId))
+              )
+            )
+          ) ||
+          // (b) commentsCount +-1. Comment ids are arbitrary, so the batch names the comment
+          //     it creates/deletes in a transient `counterRefId` field and the rule ties the
+          //     counter to THAT doc: +1 needs a brand-new comment authored by the actor;
+          //     -1 needs an existing comment (own, or any if the actor is a leader) that is
+          //     gone after the write. Every increment therefore costs one fresh comment.
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentsCount', 'counterRefId']) &&
+            request.resource.data.counterRefId is string &&
+            request.resource.data.counterRefId.matches('[A-Za-z0-9]{1,40}') &&
+            request.resource.data.commentsCount >= 0 &&
+            (
+              (
+                request.resource.data.commentsCount == resource.data.commentsCount + 1 &&
+                !exists(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)/comments/$(request.resource.data.counterRefId)) &&
+                existsAfter(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)/comments/$(request.resource.data.counterRefId)) &&
+                getAfter(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)/comments/$(request.resource.data.counterRefId)).data.authorId == request.auth.uid
+              ) ||
+              (
+                request.resource.data.commentsCount == resource.data.commentsCount - 1 &&
+                exists(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)/comments/$(request.resource.data.counterRefId)) &&
+                !existsAfter(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)/comments/$(request.resource.data.counterRefId)) &&
+                (
+                  get(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)/comments/$(request.resource.data.counterRefId)).data.authorId == request.auth.uid ||
+                  isCommunityLeader(communityId, request.auth.uid)
+                )
+              )
+            )
+          ) ||
+          // (c) poll vote: votesTotal +1 and exactly ONE option counter +1, tied to the
+          //     actor's NEW pollVotes marker (whose optionId names that option), while the
+          //     poll is still open.
+          (
+            resource.data.type == 'poll' &&
+            resource.data.endsAt > request.time.toMillis() &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['optionVotes', 'votesTotal']) &&
+            request.resource.data.votesTotal == resource.data.votesTotal + 1 &&
+            !exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId)/pollVotes/$(postId)) &&
+            existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId)/pollVotes/$(postId)) &&
+            request.resource.data.optionVotes.diff(resource.data.optionVotes).affectedKeys().hasOnly([getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId)/pollVotes/$(postId)).data.optionId]) &&
+            request.resource.data.optionVotes[getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId)/pollVotes/$(postId)).data.optionId] ==
+              resource.data.optionVotes[getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId)/pollVotes/$(postId)).data.optionId] + 1
+          )
+        );
+
+        // Comments (flat — no replies): readable only while the parent post exists.
+        match /comments/{commentId} {
+          allow read: if request.auth != null &&
+            exists(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId));
+
+          // Create: a member, as themselves, plain text 1..1000 chars, on an existing post.
+          allow create: if isCommunityMember(communityId) &&
+            exists(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)) &&
+            request.resource.data.keys().hasOnly(['authorId', 'text', 'createdAt']) &&
+            request.resource.data.authorId == request.auth.uid &&
+            request.resource.data.text is string &&
+            request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000 &&
+            request.resource.data.createdAt is number &&
+            request.resource.data.createdAt <= request.time.toMillis() + 600000 &&
+            request.resource.data.createdAt >= request.time.toMillis() - 600000 &&
+            // Two-way tie (see likedPosts): created only in the same batch that raises the
+            // post's commentsCount by exactly 1 and names THIS comment in counterRefId.
+            getAfter(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.commentsCount ==
+              get(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.commentsCount + 1 &&
+            getAfter(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.counterRefId == commentId;
+
+          // Delete: the comment's author, or a community leader — and only in the same
+          // batch that lowers commentsCount by exactly 1 (or when the post is gone).
+          allow delete: if request.auth != null &&
+            (resource.data.authorId == request.auth.uid || isCommunityLeader(communityId, request.auth.uid)) &&
+            (
+              !exists(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)) ||
+              (
+                getAfter(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.commentsCount ==
+                  get(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.commentsCount - 1 &&
+                getAfter(/databases/$(database)/documents/communities/$(communityId)/posts/$(postId)).data.counterRefId == commentId
+              )
+            );
+
+          allow update: if false;
+        }
+      }
+
+      // ==========================================
+      // CHATS SUBCOLLECTION (public & private chats scoped to this community)
+      // ==========================================
+      match /chats/{chatId} {
+        // Read: public chats readable by any community member; private chats
+        // readable by the two participants only. `resource == null` covers a
+        // get() on a chat id that doesn't exist yet (e.g. the deterministic
+        // private-chat id existence check before creation) — without it,
+        // `resource.data.type` on a null resource errors out and Firestore
+        // denies the read as permission-denied instead of "not found".
+        //
+        // The null case is scoped, not unconditional: a private chat id is
+        // deterministic (`[uidA, uidB].sort().join('__')`, exactly one `__`
+        // splitting it into 2 parts — public ids from generateId() never
+        // contain `__`). Without requiring auth.uid to be one of those 2
+        // parts, any member could compute the id for two OTHER members
+        // (uids are public) and use "not found" vs "permission denied" as an
+        // oracle for whether that pair has ever started a private chat —
+        // info neither of them exposed. Public-shaped ids (part count != 2)
+        // aren't user-pair-linked, so their nonexistence is safe to reveal
+        // to any authenticated user.
+        allow read: if request.auth != null && (
+          (
+            resource == null &&
+            (chatId.split('__').size() != 2 || request.auth.uid in chatId.split('__'))
+          ) ||
+          (
+            resource.data.type == 'public' &&
+            exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId))
+          ) ||
+          (
+            resource.data.type == 'private' &&
+            request.auth.uid in resource.data.participants
+          )
+        );
+
+        // Create: must be a community member, and createdBy must match the creator.
+        // Public: membersCount must start at exactly 1 (creator auto-joins in the same batch).
+        // Private: exactly 2 participants including the creator, gated by the target's
+        // chatRequestPolicy (chatRequestAllowed) unless the creator is a community leader.
+        allow create: if request.auth != null &&
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId)) &&
+          request.resource.data.createdBy == request.auth.uid && (
+            (
+              request.resource.data.type == 'public' &&
+              request.resource.data.membersCount == 1
+            ) ||
+            (
+              request.resource.data.type == 'private' &&
+              request.auth.uid in request.resource.data.participants &&
+              request.resource.data.participants.size() == 2 &&
+              request.resource.data.participants[0] != request.resource.data.participants[1] &&
+              (
+                isCommunityLeader(communityId, request.auth.uid) ||
+                chatRequestAllowed(
+                  request.resource.data.participants[0] == request.auth.uid
+                    ? request.resource.data.participants[1]
+                    : request.resource.data.participants[0],
+                  request.auth.uid
+                )
+              )
+            )
+          );
+
+        // Update: disjoint cases — no other field combination is allowed.
+        allow update: if request.auth != null && (
+          // (a) Host edits chat metadata (name/bio/cover/icon) — ONLY these
+          //     four fields (tightened from an unrestricted grant once
+          //     ownership transfer/claim existed to make bypassing them
+          //     worthwhile: see (e)/(f) below). Keyed on the CURRENT host
+          //     (hostId, falling back to createdBy pre-transfer) rather than
+          //     raw createdBy directly — after a transfer, the original
+          //     creator must lose this along with everything else, or they
+          //     could simply write hostId back to themselves through this
+          //     branch and undo the transfer unilaterally.
+          (
+            resource.data.get('hostId', resource.data.createdBy) == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'bio', 'coverUrl', 'iconUrl'])
+          ) ||
+          // (b) Any current member changes ONLY membersCount, tied to their own
+          //     chat membership doc's existence (join = +1, leave = -1).
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membersCount']) &&
+            (
+              (
+                request.resource.data.membersCount == resource.data.membersCount + 1 &&
+                existsAfter(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)/members/$(request.auth.uid))
+              ) ||
+              (
+                request.resource.data.membersCount == resource.data.membersCount - 1 &&
+                !existsAfter(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)/members/$(request.auth.uid))
+              )
+            )
+          ) ||
+          // (c) Any current chat member bumps ONLY lastMessageAt/lastMessageText,
+          //     alongside sending a message.
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessageAt', 'lastMessageText']) &&
+            exists(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)/members/$(request.auth.uid))
+          ) ||
+          // (d) A private chat's RECIPIENT (not the creator, who already
+          //     "accepted" by sending the request) accepts it — ONLY the
+          //     status field, and only the pending -> accepted direction.
+          //     See chatService.acceptChatRequest / ChatRequestSheet.
+          (
+            resource.data.type == 'private' &&
+            resource.data.status == 'pending' &&
+            request.auth.uid != resource.data.createdBy &&
+            request.auth.uid in resource.data.participants &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+            request.resource.data.status == 'accepted'
+          ) ||
+          // (e) Voluntary transfer: the CURRENT host hands host off to
+          //     someone else, gated on that host also being a community
+          //     leader (owner/curator) — a leader-turned-regular-host can no
+          //     longer transfer onward, only the community's own leaders
+          //     can start a hand-off chain. ONLY the hostId field, and only
+          //     on a public chat (private chats have no host concept).
+          //     See ChatTransferOwnershipPage / chatService.setChatHost.
+          (
+            resource.data.type == 'public' &&
+            request.auth.uid == resource.data.get('hostId', resource.data.createdBy) &&
+            isCommunityLeader(communityId, request.auth.uid) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hostId']) &&
+            request.resource.data.hostId is string
+          ) ||
+          // (f) Forced claim: any community leader takes host from whoever
+          //     currently holds it, no cooperation from the current host
+          //     required — ONLY to themselves, ONLY the hostId field. See
+          //     chatService.claimOwnership (which joins the chat first if
+          //     the claiming leader isn't already a member, in a separate
+          //     write — this branch only ever sees the hostId-only diff).
+          (
+            resource.data.type == 'public' &&
+            isCommunityLeader(communityId, request.auth.uid) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hostId']) &&
+            request.resource.data.hostId == request.auth.uid
+          )
+        );
+
+        // Delete: the CURRENT host only (hostId, falling back to createdBy
+        // pre-transfer) — never the original creator once they've
+        // transferred/lost host, same reasoning as (a) above. Hard delete of
+        // the chat doc itself — does NOT cascade to the `members`/`messages`
+        // subcollections (Firestore never does this automatically for a
+        // client-side delete). Those orphaned documents are made permanently
+        // unreadable by the `exists(chats/{chatId})` guard added to both
+        // subcollections' read rules above, the moment this delete commits —
+        // safe by construction, not merely "usually fine in practice". See
+        // docs/backend-migration.md for why a full recursive delete of the
+        // subcollections themselves was deliberately not built.
+        allow delete: if request.auth != null &&
+          resource.data.get('hostId', resource.data.createdBy) == request.auth.uid;
+
+        match /members/{userId} {
+          // Public read so any client can verify chat membership (join-prompt, message gating)
+          // — BUT gated on the parent chat doc still existing. Without this, deleting a chat
+          // (see the chats/{chatId} delete rule below) would leave this subcollection's
+          // documents permanently readable by anyone who knows the ids, since Firestore
+          // never cascade-deletes subcollections when a parent doc is deleted.
+          allow read: if exists(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId));
+          // Create: either self join/leave (public chats, or a private chat's
+          // own two participants joining themselves), OR the creator of a
+          // NEW private chat also registering the other participant's
+          // membership in the same batch (getAfter reads the chat doc this
+          // same request writes) — so both sides see the chat immediately
+          // instead of the second one only appearing once they open it.
+          // Scoped tightly: only the chat's actual creator, only for a
+          // 'private' chat, only for a userId that's one of its exactly-2
+          // participants — never an arbitrary third party.
+          //
+          // Gated on the parent chat existing AFTER this request (existsAfter,
+          // not exists — a chat's own first member doc is created in the SAME
+          // batch as the chat doc itself, so a plain exists() would see the
+          // chat as not-yet-there and wrongly reject normal chat creation;
+          // existsAfter correctly evaluates against the post-batch state).
+          // Without this, a self-create (`auth.uid == userId`, the first
+          // branch) had no dependency on the chat existing at all — anyone
+          // could create a `members` doc under a deleted or entirely
+          // fictitious chatId. Found by code review after the read-side fix
+          // above; see docs/security-spec.md for the full writeup of why the
+          // read fix alone was insufficient.
+          // Self-join is additionally blocked while an active ban stands
+          // (isChatBanned) — a ban doc only ever exists on public chats
+          // (see the `bans` match below), so this is a no-op for private
+          // chats' own self-create case. ALSO now requires community
+          // membership (missing before this task — a pre-existing gap that
+          // became critical once `isCoHost` existed on this same doc shape:
+          // without it, literally any signed-in user, not even a member of
+          // this community, could self-join). And, the field shape itself
+          // is now locked to exactly the three fields chatService ever
+          // writes at creation (`hasOnly`) — without this, a client could
+          // self-create their OWN membership doc with `isCoHost: true`
+          // baked directly into the create payload, completely bypassing
+          // the two-step invite/accept flow in 10.4 (security review
+          // finding, see docs/security-spec.md §10.7). Same restriction
+          // applied to the private dual-registration branch below too, for
+          // the same reason (defense in depth, even though co-host has no
+          // meaning on a private chat).
+          allow create: if request.auth != null &&
+            existsAfter(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)) &&
+            request.resource.data.keys().hasOnly(['uid', 'communityId', 'joinedAt']) &&
+            (
+              (
+                request.auth.uid == userId &&
+                exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId)) &&
+                !isChatBanned(communityId, chatId, userId)
+              ) ||
+              (
+                getAfter(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)).data.type == 'private' &&
+                getAfter(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)).data.createdBy == request.auth.uid &&
+                userId in getAfter(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)).data.participants
+              )
+            );
+          // Delete: self (leaving, still a personal action even for the
+          // participant the creator was allowed to register above), OR an
+          // admin-initiated kick/ban — this chat's host, or a co-host acting
+          // on a plain member (never on the host or on another co-host; the
+          // host itself can remove anyone but itself this way), and ONLY on
+          // a public chat (isPublicChat) — without this, a private chat's
+          // creator could "kick" the other participant via this same branch,
+          // since chatHostId() falls back to createdBy for any chat type
+          // (security review finding, see docs/security-spec.md §10.7). See
+          // chatService.kickMember/banMember.
+          allow delete: if request.auth != null && (
+            request.auth.uid == userId ||
+            (
+              isPublicChat(communityId, chatId) &&
+              userId != chatHostId(communityId, chatId) &&
+              (
+                request.auth.uid == chatHostId(communityId, chatId) ||
+                (
+                  isChatCoHost(communityId, chatId, request.auth.uid) &&
+                  !isChatCoHost(communityId, chatId, userId)
+                )
+              )
+            )
+          );
+
+          // Update: five disjoint cases.
+          allow update: if request.auth != null && (
+            // (a) Self, personal preferences only — `pinned` (pin to my
+            //     chats) and `backgroundUrl` (personal chat wallpaper,
+            //     private chats only). Never `uid`/`communityId`/`joinedAt`,
+            //     which stay fixed after the initial create above.
+            (
+              request.auth.uid == userId &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned', 'backgroundUrl'])
+            ) ||
+            // (b) Host invites this member to co-host — ONLY the pending
+            //     flag, ONLY to true, ONLY on a public chat (isPublicChat —
+            //     same private-chat-creator concern as the delete rule
+            //     above, defense in depth even though co-host has no
+            //     functional meaning on a 2-person private chat today). See
+            //     chatService.inviteCoHost.
+            (
+              userId != request.auth.uid &&
+              isPublicChat(communityId, chatId) &&
+              request.auth.uid == chatHostId(communityId, chatId) &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coHostInvitePending']) &&
+              request.resource.data.coHostInvitePending == true
+            ) ||
+            // (c) Invitee accepts — both fields together, only starting from
+            //     an actual pending invite. See chatService.acceptCoHostInvite.
+            //     (No isPublicChat check needed here — reachable only if (b)
+            //     above ever wrote coHostInvitePending:true in the first
+            //     place, which is itself already public-chat-gated.)
+            (
+              request.auth.uid == userId &&
+              resource.data.get('coHostInvitePending', false) == true &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isCoHost', 'coHostInvitePending']) &&
+              request.resource.data.isCoHost == true &&
+              request.resource.data.coHostInvitePending == false
+            ) ||
+            // (d) Invitee declines — pending flag only, never sets isCoHost.
+            //     See chatService.declineCoHostInvite.
+            (
+              request.auth.uid == userId &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coHostInvitePending']) &&
+              request.resource.data.coHostInvitePending == false
+            ) ||
+            // (e) Host revokes co-host status — ONLY the isCoHost field,
+            //     ONLY to false, never self-service. See chatService.removeCoHost.
+            (
+              userId != request.auth.uid &&
+              request.auth.uid == chatHostId(communityId, chatId) &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isCoHost']) &&
+              request.resource.data.isCoHost == false
+            )
+          );
+        }
+
+        // ==========================================
+        // BANS SUBCOLLECTION (public chats only — kick+ban's timed block)
+        // ==========================================
+        match /bans/{userId} {
+          // Read: the banned user themself (to show remaining time in the
+          // UI), or this chat's host/co-host (to see who's currently
+          // banned) — never any other community member.
+          allow read: if request.auth != null &&
+            exists(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)) &&
+            (
+              request.auth.uid == userId ||
+              request.auth.uid == chatHostId(communityId, chatId) ||
+              isChatCoHost(communityId, chatId, request.auth.uid)
+            );
+
+          // Create: host or co-host only (never targeting the host itself
+          // or, for a co-host, another co-host — same targeting rule as the
+          // members delete branch above, since a ban is always paired with
+          // a kick), only on a public chat (isPublicChat — without this, a
+          // private chat's creator could ban/silence the other participant
+          // via this exact branch, since chatHostId() falls back to
+          // createdBy for any chat type; security review finding, see
+          // docs/security-spec.md §10.7), a future expiry, and the exact
+          // shape chatService.banMember writes — no partial/malformed ban docs.
+          allow create: if request.auth != null &&
+            isPublicChat(communityId, chatId) &&
+            userId != chatHostId(communityId, chatId) &&
+            request.resource.data.keys().hasOnly(['uid', 'bannedBy', 'bannedAt', 'bannedUntil']) &&
+            request.resource.data.uid == userId &&
+            request.resource.data.bannedBy == request.auth.uid &&
+            request.resource.data.bannedAt is number &&
+            request.resource.data.bannedUntil is number &&
+            request.resource.data.bannedUntil > request.time.toMillis() &&
+            (
+              request.auth.uid == chatHostId(communityId, chatId) ||
+              (
+                isChatCoHost(communityId, chatId, request.auth.uid) &&
+                !isChatCoHost(communityId, chatId, userId)
+              )
+            );
+
+          // No update, no delete — a ban is written once and left to expire
+          // on its own (`bannedUntil` check, see isChatBanned); there is no
+          // "unban early" feature to authorize here.
+        }
+
+        match /messages/{messageId} {
+          // `type` is denormalized from the parent chat doc onto every message so this
+          // rule never needs a get() on the chat doc itself for the type check (see
+          // chatService.sendMessage) — but an `exists()` on the chat doc is still added
+          // below, for a different reason: gating the read on the parent chat still
+          // existing at all, so a deleted chat's messages don't stay permanently
+          // readable to anyone who already knew message ids (Firestore doesn't
+          // cascade-delete subcollections when the parent doc is deleted).
+          // A `public` chat's read branch additionally requires the reader
+          // not be currently banned (isChatBanned) — the main thing that
+          // actually stops a banned-but-still-a-community-member user from
+          // reading here, since the branch otherwise only needs community
+          // membership, not this specific chat's own membership doc (which
+          // a kick/ban already removed). `bans` docs are only ever created
+          // for public chats (isPublicChat-gated at their own create rule),
+          // so isChatBanned is always false on a private chat — but the
+          // check is still applied to BOTH branches unconditionally rather
+          // than only the 'public' one, since `resource.data.type` here is
+          // the MESSAGE's own denormalized, sender-supplied field (see
+          // chatService.sendMessage), never cross-validated against the
+          // real parent chat's type — a message mislabeled at send time
+          // shouldn't be able to dodge a check that's meant to apply
+          // per-CHAT, not per-message (security review finding, see
+          // docs/security-spec.md §10.7).
+          allow read: if request.auth != null &&
+            exists(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)) &&
+            !isChatBanned(communityId, chatId, request.auth.uid) &&
+            (
+              (
+                resource.data.type == 'public' &&
+                exists(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(communityId))
+              ) ||
+              (
+                resource.data.type == 'private' &&
+                exists(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)/members/$(request.auth.uid))
+              )
+            );
+
+          // Gated on the parent chat existing — plain exists(), not
+          // existsAfter(): unlike the members create rule above, a message is
+          // never created in the same batch as its parent chat doc (chatService
+          // always sends the first message as a separate write after the chat
+          // creation batch has already committed), so there is no same-batch
+          // case to account for here. Without this, the membership-existence
+          // check alone had no dependency on the chat itself existing — see
+          // the members create rule's own note on the same finding.
+          //
+          // The membership-doc check alone already blocks a banned sender in
+          // practice (kick/ban both delete it), but isChatBanned is added
+          // explicitly anyway — membership and ban are two different
+          // documents, and nothing forces them to stay in lockstep forever
+          // (e.g. a future rejoin-without-clearing-the-ban bug); this way the
+          // ban itself is what's authoritative, not an implementation detail
+          // of how it happens to be enforced today.
+          allow create: if request.auth != null &&
+            exists(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)) &&
+            request.resource.data.senderId == request.auth.uid &&
+            request.resource.data.type in ['public', 'private'] &&
+            exists(/databases/$(database)/documents/communities/$(communityId)/chats/$(chatId)/members/$(request.auth.uid)) &&
+            !isChatBanned(communityId, chatId, request.auth.uid);
+
+          // No update rule — messages can never be edited (by design).
+          // Delete: the message's own sender only, no other condition — a hard
+          // delete, never soft (no "deleted" placeholder field to fake instead).
+          allow delete: if request.auth != null && resource.data.senderId == request.auth.uid;
+        }
+      }
+    }
+  }
+}

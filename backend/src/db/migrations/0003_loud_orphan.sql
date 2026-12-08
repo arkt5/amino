@@ -1,0 +1,2 @@
+ALTER TABLE "chats" DROP CONSTRAINT "chats_private_pair_ordered";--> statement-breakpoint
+ALTER TABLE "chats" ADD CONSTRAINT "chats_private_pair_ordered" CHECK ("chats"."participant_a" COLLATE "C" < "chats"."participant_b" COLLATE "C" OR "chats"."type" = 'public');

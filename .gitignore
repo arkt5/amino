@@ -1,0 +1,48 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+!.env.test.example
+.firebase/
+.firebaserc
+firebase.json
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+
+tests/ui/artifacts/
+test-results/
+playwright-report/
+
+# أدوات AI Studio المحلية (بريد-حفظ مؤقت/صور عمل) — ليست جزءاً من المشروع المنشور.
+# انظر docs/archive/aistudio-assets-review.md (P1.2).
+.aistudio/
+
+# ملفات نُقلت من public/ بانتظار قرار مالك المشروع — لا تُنشر ولا تُحذف تلقائياً.
+/_removed-from-public-and-tracking/
+
+# Local secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build and test output
+dist/
+**/dist/
+build/
+**/build/
+coverage/
+playwright-report/
+test-results/
+
+# Logs
+*.log
