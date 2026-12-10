@@ -1,9 +1,9 @@
 import { desc, eq, sql } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { communities, communityMemberships, communityRoles } from '../../db/schema/index';
-import { detectTextLocale } from '../../lib/detectTextLocale';
-import { generateId } from '../../lib/ids';
-import type { CreateCommunityInput } from './schema';
+import { db } from '../../db/client.js';
+import { communities, communityMemberships, communityRoles } from '../../db/schema/index.js';
+import { detectTextLocale } from '../../lib/detectTextLocale.js';
+import { generateId } from '../../lib/ids.js';
+import type { CreateCommunityInput } from './schema.js';
 
 export interface CommunityResponse {
   id: string;

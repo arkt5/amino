@@ -1,8 +1,8 @@
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { postLikes, postPollVotes, postSaves, posts } from '../../db/schema/posts';
-import { badRequest, notFound } from '../../lib/errors';
-import { assertCommunityMember, toPostResponse, type PostResponse } from './service';
+import { db } from '../../db/client.js';
+import { postLikes, postPollVotes, postSaves, posts } from '../../db/schema/posts.js';
+import { badRequest, notFound } from '../../lib/errors.js';
+import { assertCommunityMember, toPostResponse, type PostResponse } from './service.js';
 
 /**
  * الترابط الثنائي-الاتجاه بين العلامة والعدّاد (getAfter مقابل get، الفحص

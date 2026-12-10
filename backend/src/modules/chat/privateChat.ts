@@ -1,14 +1,14 @@
 import { and, eq } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { chatMembers, chats } from '../../db/schema/chat';
-import { communityMemberships } from '../../db/schema/communities';
-import { userFollows, users } from '../../db/schema/users';
-import { badRequest, forbidden, notFound, unauthorized } from '../../lib/errors';
-import { generateId } from '../../lib/ids';
-import { getUserRole } from '../communities/membership';
-import { joinChat, leaveChat } from './membership';
-import { deleteMessage, sendMessage, sendSystemMessage } from './messages';
-import { toChatResponse, type ChatResponse } from './service';
+import { db } from '../../db/client.js';
+import { chatMembers, chats } from '../../db/schema/chat.js';
+import { communityMemberships } from '../../db/schema/communities.js';
+import { userFollows, users } from '../../db/schema/users.js';
+import { badRequest, forbidden, notFound, unauthorized } from '../../lib/errors.js';
+import { generateId } from '../../lib/ids.js';
+import { getUserRole } from '../communities/membership.js';
+import { joinChat, leaveChat } from './membership.js';
+import { deleteMessage, sendMessage, sendSystemMessage } from './messages.js';
+import { toChatResponse, type ChatResponse } from './service.js';
 
 /**
  * يطابق chatRequestAllowed بـfirestore.rules (security-spec.md قسم ٨):
@@ -88,6 +88,18 @@ export async function createPrivateChat(
     .limit(1);
   if (!requesterCommunityMembership) {
     throw forbidden('chat/not-a-community-member', 'You must be a member of this community');
+  }
+
+  // قرار تصميم (حُسم ٢٠٢٦-١٢-١٠ بتفويض المالك): الهدف أيضاً يجب أن يكون عضواً
+  // بالمنتدى نفسه — الدردشة الخاصة مرتبطة بسياق منتدى، فلا معنى لدعوة من
+  // خارجه عبره. يمنع أيضاً إنشاء محادثات "شبح" مع مستخدمين لم ينضموا أصلاً.
+  const [targetCommunityMembership] = await db
+    .select({ userId: communityMemberships.userId })
+    .from(communityMemberships)
+    .where(and(eq(communityMemberships.userId, targetId), eq(communityMemberships.communityId, communityId)))
+    .limit(1);
+  if (!targetCommunityMembership) {
+    throw forbidden('chat/target-not-a-community-member', 'The target user is not a member of this community');
   }
 
   const requesterRole = await getUserRole(communityId, requesterId);

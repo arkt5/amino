@@ -1,8 +1,8 @@
 import { and, asc, eq, gt } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { chatMembers } from '../../db/schema/chat';
-import { notFound } from '../../lib/errors';
-import type { UpdateChatMembershipInput } from './schema';
+import { db } from '../../db/client.js';
+import { chatMembers } from '../../db/schema/chat.js';
+import { notFound } from '../../lib/errors.js';
+import type { UpdateChatMembershipInput } from './schema.js';
 
 export interface ChatMemberResponse {
   uid: string;

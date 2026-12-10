@@ -6,7 +6,7 @@
 
 ## التقنية
 
-Node 22 + TypeScript (strict) + Fastify + PostgreSQL (عبر Drizzle ORM) + SSE للزمن الحقيقي. التبرير الكامل بتقرير القرارات التقني (القسم ١-٠ من `backend-and-android-migration-prompt.md`).
+Node 22 + TypeScript (strict) + Fastify + PostgreSQL (عبر Drizzle ORM) + SSE للزمن الحقيقي. التبرير الكامل بتقرير القرارات التقني (القسم ١-٠ من `docs/archive/backend-and-android-migration-prompt.md`).
 
 ## المتطلبات
 

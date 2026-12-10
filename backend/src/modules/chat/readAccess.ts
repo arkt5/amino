@@ -1,6 +1,6 @@
-import { notFound } from '../../lib/errors';
-import { getMembership } from './chatMembers';
-import type { ChatResponse } from './service';
+import { notFound } from '../../lib/errors.js';
+import { getMembership } from './chatMembers.js';
+import type { ChatResponse } from './service.js';
 
 export async function assertCanReadChat(chat: ChatResponse, userId?: string): Promise<void> {
   if (chat.type === 'public') return;

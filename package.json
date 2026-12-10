@@ -2,6 +2,7 @@
   "name": "amino-web",
   "private": true,
   "version": "0.0.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
@@ -15,6 +16,7 @@
     "test:ui:headed": "playwright test --headed",
     "test:all": "npm run test:api && npm run test:ui",
     "test:integration": "npm run test:api",
+    "test:permissions": "node tests/permissions-matrix.mjs",
     "test:e2e": "npm run test:ui",
     "test:unit": "node --test tests/unit/*.test.mjs",
     "check:backend": "npm --prefix backend run lint",
@@ -26,27 +28,21 @@
     "check:api-contracts": "node scripts/check-api-contracts.mjs",
     "check:fast": "npm run typecheck && npm run check:backend && npm run check:translations && npm run check:feature-docs && npm run check:api-contracts && npm run test:unit",
     "check:all": "npm run check && npm run build:backend && npm run test:api && npm run test:ui",
-    "health": "node scripts/health-check.mjs"
+    "health": "node scripts/health-check.mjs",
+    "mailpit:stub": "node scripts/mailpit-stub.mjs"
   },
   "dependencies": {
-    "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.1.14",
     "@vitejs/plugin-react": "^5.0.4",
-    "dotenv": "^17.2.3",
-    "express": "^4.21.2",
-    "lucide-react": "^0.546.0",
-    "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-router-dom": "^7.18.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",
-    "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.5",
-    "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",

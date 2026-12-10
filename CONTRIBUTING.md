@@ -2,7 +2,7 @@
 
 شكراً لاهتمامك بالمساهمة. هذا دليل مختصر لحالة المشروع الحالية — **لا تزال
 بعض قرارات الحوكمة (الترخيص، سياسة القبول النهائية) معلَّقة** (انظر
-[`OPEN_SOURCE_READINESS_PLAN.md`](./OPEN_SOURCE_READINESS_PLAN.md))، فتوقّع
+[`OPEN_SOURCE_READINESS_STATUS.md`](./OPEN_SOURCE_READINESS_STATUS.md))، فتوقّع
 أن تتطور هذه الوثيقة.
 
 ## قبل البدء

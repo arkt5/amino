@@ -1,10 +1,10 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { chatMembers, chats } from '../../db/schema/chat';
-import { communityMemberships } from '../../db/schema/communities';
-import { forbidden, notFound } from '../../lib/errors';
-import { generateId } from '../../lib/ids';
-import type { CreateChatInput } from './schema';
+import { db } from '../../db/client.js';
+import { chatMembers, chats } from '../../db/schema/chat.js';
+import { communityMemberships } from '../../db/schema/communities.js';
+import { forbidden, notFound } from '../../lib/errors.js';
+import { generateId } from '../../lib/ids.js';
+import type { CreateChatInput } from './schema.js';
 
 export interface ChatResponse {
   id: string;

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
-import { authenticate } from '../auth/middleware';
-import { clearPresence, getOnlineUserIds, writeHeartbeat } from './service';
+import { authenticate } from '../auth/middleware.js';
+import { clearPresence, getOnlineUserIds, writeHeartbeat } from './service.js';
 
 export async function presenceRoutes(app: FastifyInstance): Promise<void> {
   app.post('/communities/:communityId/presence/heartbeat', { preHandler: authenticate }, async (request) => {

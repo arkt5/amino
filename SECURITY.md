@@ -14,7 +14,7 @@
 
 > **ملاحظة حالة:** لم تُفعَّل Security Advisories بعد لهذا المستودع (يحتاج
 > دمجه بـGitHub أولاً — انظر P6.1 بـ
-> [`OPEN_SOURCE_READINESS_PLAN.md`](./OPEN_SOURCE_READINESS_PLAN.md)). حتى
+> [`OPEN_SOURCE_READINESS_STATUS.md`](./OPEN_SOURCE_READINESS_STATUS.md)). حتى
 > تفعيلها، التواصل المباشر بالمالك هو المسار الوحيد المتاح.
 
 رجاءً أرفق إن أمكن:
@@ -25,7 +25,7 @@
 
 ## النطاق
 
-- `src/` (الواجهة)، `backend/src/` (الباكند)، و`backend/drizzle/`
+- `src/` (الواجهة)، `backend/src/` (الباكند)، و`backend/src/db/migrations/`
   (migrations قاعدة البيانات) ضمن النطاق.
 - الكود التاريخي بـ`docs/archive/` (مثل مرجع Firestore القديم) **خارج
   النطاق** — لم يعد مرجع تنفيذ فعلي.

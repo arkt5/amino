@@ -1,8 +1,8 @@
 import { and, desc, eq } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { communities, communityMemberships, communityRoles } from '../../db/schema/index';
-import type { CommunityRole } from './membership';
-import { toCommunityResponse, type CommunityResponse } from './service';
+import { db } from '../../db/client.js';
+import { communities, communityMemberships, communityRoles } from '../../db/schema/index.js';
+import type { CommunityRole } from './membership.js';
+import { toCommunityResponse, type CommunityResponse } from './service.js';
 
 export interface MyCommunityEntry {
   community: CommunityResponse;

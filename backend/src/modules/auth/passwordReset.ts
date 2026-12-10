@@ -1,11 +1,11 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { passwordResetTokens, sessions, users } from '../../db/schema/index';
-import { env } from '../../lib/env';
-import { generateOpaqueToken, hashPassword, hashToken } from '../../lib/crypto';
-import { unauthorized } from '../../lib/errors';
-import { generateId } from '../../lib/ids';
-import { sendMail } from '../../lib/mailer';
+import { db } from '../../db/client.js';
+import { passwordResetTokens, sessions, users } from '../../db/schema/index.js';
+import { env } from '../../lib/env.js';
+import { generateOpaqueToken, hashPassword, hashToken } from '../../lib/crypto.js';
+import { unauthorized } from '../../lib/errors.js';
+import { generateId } from '../../lib/ids.js';
+import { sendMail } from '../../lib/mailer.js';
 
 const RESET_TOKEN_TTL_MS = 60 * 60_000; // ساعة واحدة، مطابقاً لسلوك Firebase الموثَّق بـdocs/backend-migration.md
 // حد أدنى لزمن الاستجابة يُطبَّق دائماً بغض النظر عن مسار التنفيذ — يمنع

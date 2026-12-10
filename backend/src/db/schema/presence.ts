@@ -1,6 +1,6 @@
 import { bigint, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
-import { communities } from './communities';
-import { users } from './users';
+import { communities } from './communities.js';
+import { users } from './users.js';
 
 // heartbeat محصور بمنتدى واحد، لا حقل عام على users — نفس سبب فيرستور
 // (تفادي جلب كل الأعضاء وفلترتهم). جدول SQL عادي كافٍ الآن (بيانات قصيرة

@@ -1,9 +1,9 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { chatBans, chatMembers, chats } from '../../db/schema/chat';
-import { badRequest, forbidden, notFound } from '../../lib/errors';
-import { getUserRole } from '../communities/membership';
-import { joinChat, leaveChat } from './membership';
+import { db } from '../../db/client.js';
+import { chatBans, chatMembers, chats } from '../../db/schema/chat.js';
+import { badRequest, forbidden, notFound } from '../../lib/errors.js';
+import { getUserRole } from '../communities/membership.js';
+import { joinChat, leaveChat } from './membership.js';
 
 type ChatRow = typeof chats.$inferSelect;
 

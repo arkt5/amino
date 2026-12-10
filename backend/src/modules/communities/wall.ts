@@ -1,8 +1,8 @@
 import { and, desc, eq, lt, or } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { communityMemberships, communityMemberWallComments } from '../../db/schema/communities';
-import { badRequest, forbidden, notFound } from '../../lib/errors';
-import { generateId } from '../../lib/ids';
+import { db } from '../../db/client.js';
+import { communityMemberships, communityMemberWallComments } from '../../db/schema/communities.js';
+import { badRequest, forbidden, notFound } from '../../lib/errors.js';
+import { generateId } from '../../lib/ids.js';
 
 export interface WallCommentResponse {
   id: string;

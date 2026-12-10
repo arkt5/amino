@@ -1,5 +1,5 @@
 import { and, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm';
-import { db } from '../../db/client';
+import { db } from '../../db/client.js';
 import {
   chatMembers,
   chats,
@@ -14,14 +14,14 @@ import {
   sessions,
   userFollows,
   users,
-} from '../../db/schema/index';
-import { env } from '../../lib/env';
-import { generateOpaqueToken, hashPassword, hashToken, verifyPassword } from '../../lib/crypto';
-import { badRequest, conflict, forbidden, unauthorized } from '../../lib/errors';
-import { generateId } from '../../lib/ids';
-import { getChannel } from '../../realtime/channel';
-import { userCommunitiesChannelKey } from '../communities/membership';
-import type { LoginInput, RegisterInput } from './schema';
+} from '../../db/schema/index.js';
+import { env } from '../../lib/env.js';
+import { generateOpaqueToken, hashPassword, hashToken, verifyPassword } from '../../lib/crypto.js';
+import { badRequest, conflict, forbidden, unauthorized } from '../../lib/errors.js';
+import { generateId } from '../../lib/ids.js';
+import { getChannel } from '../../realtime/channel.js';
+import { userCommunitiesChannelKey } from '../communities/membership.js';
+import type { LoginInput, RegisterInput } from './schema.js';
 
 export interface AppUser {
   uid: string;

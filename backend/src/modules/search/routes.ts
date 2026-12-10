@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
-import { badRequest } from '../../lib/errors';
-import { searchQuerySchema } from './schema';
-import { performSearch } from './service';
+import { badRequest } from '../../lib/errors.js';
+import { searchQuerySchema } from './schema.js';
+import { performSearch } from './service.js';
 
 export async function searchRoutes(app: FastifyInstance): Promise<void> {
   app.get('/search', async (request) => {

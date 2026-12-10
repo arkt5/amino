@@ -16,7 +16,7 @@ model: haiku
 2. `git log --oneline -5` — آخر خمس commits، للتأكد من مطابقة الفرع لما هو متوقَّع.
 3. `git diff --stat` (إن وُجدت تعديلات غير محفوظة) — حجم التغيير غير المحفوظ.
 4. `npm run lint` — نتيجته الحرفية (عدد الأخطاء بالضبط، لا "يبدو نظيفاً").
-5. `git diff --stat -- backend/src/modules backend/drizzle` (فقط إن وُجدت تعديلات غير محفوظة بهذه المسارات) — لتنبيه المستخدم أن تغييراً بالصلاحيات/schema قد يحتاج مراجعة `security-reviewer` قبل المتابعة، لا أكثر.
+5. `git diff --stat -- backend/src/modules backend/src/db/migrations` (فقط إن وُجدت تعديلات غير محفوظة بهذه المسارات) — لتنبيه المستخدم أن تغييراً بالصلاحيات/schema قد يحتاج مراجعة `security-reviewer` قبل المتابعة، لا أكثر.
 
 ## ممنوع صراحة
 

@@ -1,8 +1,8 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { chatBans, chatMembers, chats } from '../../db/schema/chat';
-import { communityMemberships } from '../../db/schema/communities';
-import { forbidden, notFound } from '../../lib/errors';
+import { db } from '../../db/client.js';
+import { chatBans, chatMembers, chats } from '../../db/schema/chat.js';
+import { communityMemberships } from '../../db/schema/communities.js';
+import { forbidden, notFound } from '../../lib/errors.js';
 
 async function getActiveBanInternal(chatId: string, userId: string) {
   const [row] = await db
