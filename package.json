@@ -32,7 +32,7 @@
     "mailpit:stub": "node scripts/mailpit-stub.mjs"
   },
   "dependencies": {
-    "@tailwindcss/vite": "^4.1.14",
+    "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^5.0.4",
     "react": "^19.0.1",
     "react-dom": "^19.3.1",
