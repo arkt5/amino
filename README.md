@@ -77,6 +77,7 @@ npm run dev                     # http://localhost:3000
   [`docs/security-spec.md`](./docs/security-spec.md) — الصلاحيات والأمان
   (سجل تراكمي ناقص عمداً — راجع حالة كل بند قبل الاعتماد عليه)
 - [`docs/testing.md`](./docs/testing.md) — دليل الاختبار الكامل
+- [`docs/media-policy.md`](./docs/media-policy.md) — سياسة الوسائط وCloudinary والحذف
 - [`backend/API.md`](./backend/API.md) — مرجع نقاط الـAPI
 
 ## الترخيص

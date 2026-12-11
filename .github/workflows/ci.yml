@@ -19,6 +19,12 @@ concurrency:
 jobs:
   secret-scan:
     name: Gitleaks secret scan (P1.1 gate)
+    # gitleaks-action v2 على أحداث PR يستدعي GET /pulls/:n/commits — بلا هذه
+    # الصلاحية يفشل بـ403 "Resource not accessible by integration" (وُجد حياً
+    # بتشغيلات PRs تحديثات Dependabot بينما ينجح على push إلى main).
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
