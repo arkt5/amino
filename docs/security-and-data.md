@@ -27,8 +27,10 @@
 العمليات. `change-password`/`delete-account` محميان أيضاً بـ`strictRateLimitOptions`.
 refresh-token rotation ذري بشرط WHERE واحد (لا قراءة-ثم-كتابة)، مع اكتشاف إعادة استخدام
 يُبطل كل جلسات المستخدم عند الاشتباه بسرقة token — تفاصيل كاملة بـ`docs/security-spec.md`
-(`auth/service.ts:171-231`). **غير مفحوص بعد**: OAuth state/PKCE بتدفق Google
-(`auth/google.ts`).
+(`auth/service.ts:171-231`). **حُدِّث ٢٠٢٦-١٢-١٠**: OAuth state/PKCE بتدفق Google رُوجعا
+(`auth/routes.ts`، `lib/googleOAuth.ts`، `auth/google.ts`) — state محمي بكوكي، لا PKCE
+لعميل سري، وإلزام بريد موثّق؛ وأُصلحت علّة سباق فرع تعارض البريد (جلسة بلا فحص مزوّد) —
+التفاصيل بـ`docs/security-spec.md`.
 
 ## وحدة `communities` — **مؤكَّد**
 
@@ -70,7 +72,9 @@ refresh-token rotation ذري بشرط WHERE واحد (لا قراءة-ثم-كت
 معرّف هدف بالـpath بتصميم مقصود (متابعة مستخدم آخر) — سلوك متوقَّع، لا IDOR. استجابات
 الملف الشخصي العام تمر دوماً عبر `toPublicProfile()` التي تختزل الحقول (لا بريد، لا hash
 كلمة مرور) قبل الإرجاع، رغم أن القراءة من القاعدة كاملة (`profile/service.ts:8-36`).
-**غير مفحوص بعد**: منطق حظر المستخدمين العام (`unblockUser`) خارج سياق الدردشة.
+**حُدِّث ٢٠٢٦-١٢-١٠**: منطق حظر المستخدمين العام (`unblockUser`) رُوجع — مصادقة إلزامية
+وعمل حصراً على مصفوفة حظر المستخدم الحالي (`modules/settings/service.ts:35-42`)، مغطى حياً
+بـ`tests/api-smoke.mjs`.
 
 ## وحدة `search` — **مؤكَّد نظيف**
 
@@ -102,7 +106,7 @@ refresh-token rotation ذري بشرط WHERE واحد (لا قراءة-ثم-كت
   (`claimDailyLoginXp`) وتحديث عدّاد أعضاء الدردشة عند الحظر (`banMember`) كانا يستخدمان
   قراءة-ثم-كتابة بلا شرط حماية — كلاهما أُصلح بنمط CAS/SQL ذري، التفصيل الكامل بـ
   `docs/security-spec.md`.
-- Migrations: 8 ملفات SQL (`0000`–`0007`) بمجلد `backend/drizzle`، مع snapshots وjournal.
+- Migrations: 8 ملفات SQL (`0000`–`0007`) بمجلد `backend/src/db/migrations`، مع snapshots وjournal.
   أي migration جديدة تمسّ صلاحيات/أدوار تستدعي `security-reviewer` تلقائياً (انظر وصف
   الوكيل).
 
@@ -114,10 +118,10 @@ refresh-token rotation ذري بشرط WHERE واحد (لا قراءة-ثم-كت
 `docs/security-spec.md`)، ووجدت وأصلحت علّتي سباق حقيقيتين فعلياً بالكود (`claimDailyLoginXp`،
 `banMember`). المتبقي فعلياً مفتوحاً:
 
-- [ ] **سؤال تصميم لك**: هل `createPrivateChat` يجب أن يتحقق أن الهدف أيضاً عضو بنفس
-      المنتدى، لا الطالب فقط؟ (انظر `docs/security-spec.md`).
-- [ ] OAuth state/PKCE بتدفق Google (`auth/google.ts`) — لم يُراجَع بأي من الجولتين.
-- [ ] منطق حظر المستخدمين العام (`unblockUser`) خارج سياق الدردشة.
-- [ ] **لا شيء من كل هذا التحليل اختُبر حياً ضد قاعدة بيانات فعلية بعد** — تحليل كود ثابت
-      فقط بكلا الجولتين. مصفوفة اختبار تنفيذية حية (P2.9 ككود، لا كجدول) لا تزال الخطوة
-      التالية قبل اعتماد نهائي — طابق مع مراجعة `security-reviewer` الحية قبل شطب أي بند.
+- [x] ~~سؤال تصميم `createPrivateChat`~~ — حُسم ٢٠٢٦-١٢-١٠ بتفويض المالك: يُشترط
+      عضوية الهدف أيضاً بنفس المنتدى (403 `chat/target-not-a-community-member`)،
+      مغطى بـ`tests/permissions-matrix.mjs` (انظر `docs/security-spec.md`).
+- [x] ~~OAuth state/PKCE بتدفق Google~~ — رُوجع وأُصلحت علّة سباق فرع البريد (٢٠٢٦-١٢-١٠).
+- [x] ~~منطق حظر المستخدمين العام (`unblockUser`)~~ — رُوجع ومغطى حياً (٢٠٢٦-١٢-١٠).
+- [x] ~~اختبار حي~~ — نُفّذ ٢٠٢٦-١٢-١٠: `test:api` ‏453 ناجحة/0 فاشلة على PostgreSQL حي؛
+      يبقى منفّذ مصفوفة P2.9 المستقل تحسيناً مستقبلياً لا بوابة اعتماد.

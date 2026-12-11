@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { users, type BlockedUserItemColumn } from '../../db/schema/users';
-import { forbidden } from '../../lib/errors';
+import { db } from '../../db/client.js';
+import { users, type BlockedUserItemColumn } from '../../db/schema/users.js';
+import { forbidden } from '../../lib/errors.js';
 
 export interface UserSettingsData {
   notificationsEnabled: boolean;

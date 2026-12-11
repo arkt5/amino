@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
-import { authenticate } from '../auth/middleware';
-import { badRequest, notFound } from '../../lib/errors';
-import { addComment, deleteComment, getCommentsPage } from './comments';
+import { authenticate } from '../auth/middleware.js';
+import { badRequest, notFound } from '../../lib/errors.js';
+import { addComment, deleteComment, getCommentsPage } from './comments.js';
 import {
   getMyPostStates,
   getPostLikers,
@@ -11,7 +11,7 @@ import {
   unlikePost,
   unsavePost,
   votePoll,
-} from './interactions';
+} from './interactions.js';
 import {
   addCommentSchema,
   createPostSchema,
@@ -22,8 +22,8 @@ import {
   postLikersQuerySchema,
   postsPageQuerySchema,
   votePollSchema,
-} from './schema';
-import { createPost, deletePost, getMemberPostsPage, getPost, getPostsPage } from './service';
+} from './schema.js';
+import { createPost, deletePost, getMemberPostsPage, getPost, getPostsPage } from './service.js';
 
 export async function postsRoutes(app: FastifyInstance): Promise<void> {
   app.post('/communities/:communityId/posts', { preHandler: authenticate }, async (request, reply) => {

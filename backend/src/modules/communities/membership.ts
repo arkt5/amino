@@ -1,8 +1,8 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { communities, communityMemberships, communityRoles } from '../../db/schema/index';
-import { badRequest, forbidden, notFound } from '../../lib/errors';
-import { getChannel } from '../../realtime/channel';
+import { db } from '../../db/client.js';
+import { communities, communityMemberships, communityRoles } from '../../db/schema/index.js';
+import { badRequest, forbidden, notFound } from '../../lib/errors.js';
+import { getChannel } from '../../realtime/channel.js';
 
 export type CommunityRole = 'owner' | 'curator' | 'member';
 

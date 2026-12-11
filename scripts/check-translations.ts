@@ -20,10 +20,39 @@ for (const locale of expectedLocales) {
   if (missing.length) errors.push(`${locale}: missing keys: ${missing.join(', ')}`);
   if (extra.length) errors.push(`${locale}: extra keys: ${extra.join(', ')}`);
 
-  for (const [key, value] of Object.entries(dictionary)) {
-    if (typeof value !== 'string' || value.trim().length === 0) {
-      errors.push(`${locale}.${key}: translation must be a non-empty string`);
+  // Top-level keys that may legitimately be empty in some locales: they are
+  // word-order prefix/suffix fragments joined via `.filter(Boolean)` at their
+  // call sites, so e.g. English chatSystemLeftPrefix="" with suffix
+  // "left the conversation" correctly renders "Name left the conversation".
+  const allowEmptyKeys = new Set([
+    'chatSystemLeftPrefix',
+    'chatBanConfirmDescPrefix',
+    'chatBannedHoursRemainingPrefix',
+  ]);
+
+  const validateValue = (path: string, referenceValue: unknown, value: unknown): void => {
+    if (referenceValue !== null && typeof referenceValue === 'object') {
+      if (value === null || typeof value !== 'object') {
+        errors.push(`${locale}.${path}: translation must be a non-empty string`);
+        return;
+      }
+      for (const [childKey, childReference] of Object.entries(referenceValue)) {
+        if (!Object.hasOwn(value, childKey)) {
+          errors.push(`${locale}: missing keys: ${path}.${childKey}`);
+        } else {
+          validateValue(`${path}.${childKey}`, childReference, (value as Record<string, unknown>)[childKey]);
+        }
+      }
+      return;
     }
+    const topLevelKey = path.split('.')[0];
+    if (typeof value !== 'string' || (value.trim().length === 0 && !allowEmptyKeys.has(topLevelKey))) {
+      errors.push(`${locale}.${path}: translation must be a non-empty string`);
+    }
+  };
+
+  for (const [key, value] of Object.entries(dictionary)) {
+    validateValue(key, (translations.ar as Record<string, unknown>)[key], value);
   }
 }
 

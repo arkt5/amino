@@ -1,8 +1,8 @@
 import { and, eq, gt } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { communityMemberships } from '../../db/schema/communities';
-import { presence } from '../../db/schema/presence';
-import { forbidden } from '../../lib/errors';
+import { db } from '../../db/client.js';
+import { communityMemberships } from '../../db/schema/communities.js';
+import { presence } from '../../db/schema/presence.js';
+import { forbidden } from '../../lib/errors.js';
 
 /** يطابق presenceService.ONLINE_THRESHOLD_MS — دقيقتان. */
 export const ONLINE_THRESHOLD_MS = 2 * 60_000;

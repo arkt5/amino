@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
-import { authenticate } from '../auth/middleware';
-import { badRequest, notFound } from '../../lib/errors';
+import { authenticate } from '../auth/middleware.js';
+import { badRequest, notFound } from '../../lib/errors.js';
 import {
   checkIsFollowing,
   claimDailyLoginXp,
@@ -13,8 +13,8 @@ import {
   isAminoIdTaken,
   unfollowUser,
   updateMyProfile,
-} from './service';
-import { aminoIdAvailableQuerySchema, updateProfileSchema, userIdsQuerySchema } from './schema';
+} from './service.js';
+import { aminoIdAvailableQuerySchema, updateProfileSchema, userIdsQuerySchema } from './schema.js';
 
 export async function profileRoutes(app: FastifyInstance): Promise<void> {
   app.get('/me/profile', { preHandler: authenticate }, async (request) => {

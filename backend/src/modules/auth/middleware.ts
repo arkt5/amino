@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { env } from '../../lib/env';
-import { unauthorized } from '../../lib/errors';
-import { getUserFromAccessToken, type AppUser } from './service';
+import { env } from '../../lib/env.js';
+import { unauthorized } from '../../lib/errors.js';
+import { getUserFromAccessToken, type AppUser } from './service.js';
 
 declare module 'fastify' {
   interface FastifyRequest {

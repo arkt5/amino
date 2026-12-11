@@ -1,10 +1,10 @@
 import { and, desc, eq, lt, sql } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { comments, posts } from '../../db/schema/posts';
-import { communityMemberships } from '../../db/schema/communities';
-import { forbidden, notFound } from '../../lib/errors';
-import { generateId } from '../../lib/ids';
-import { getUserRole } from '../communities/membership';
+import { db } from '../../db/client.js';
+import { comments, posts } from '../../db/schema/posts.js';
+import { communityMemberships } from '../../db/schema/communities.js';
+import { forbidden, notFound } from '../../lib/errors.js';
+import { generateId } from '../../lib/ids.js';
+import { getUserRole } from '../communities/membership.js';
 
 export interface CommentResponse {
   id: string;

@@ -1,10 +1,10 @@
 import { eq } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { users } from '../../db/schema/index';
-import { exchangeCodeForAccessToken, fetchGoogleProfile } from '../../lib/googleOAuth';
-import { conflict, unauthorized } from '../../lib/errors';
-import { generateId } from '../../lib/ids';
-import { createSession, deriveAminoId, isUniqueViolation, toAppUser, type AppUser, type SessionTokens } from './service';
+import { db } from '../../db/client.js';
+import { users } from '../../db/schema/index.js';
+import { exchangeCodeForAccessToken, fetchGoogleProfile } from '../../lib/googleOAuth.js';
+import { conflict, unauthorized } from '../../lib/errors.js';
+import { generateId } from '../../lib/ids.js';
+import { createSession, deriveAminoId, isUniqueViolation, toAppUser, type AppUser, type SessionTokens } from './service.js';
 
 /**
  * سياسة الربط: لا ربط تلقائي بين حساب Google وحساب كلمة مرور موجود بنفس
@@ -60,9 +60,17 @@ export async function handleGoogleCallback(code: string): Promise<{ user: AppUse
       }
       if (isUniqueViolation(error, 'users_email_unique')) {
         // سباق نادر: حساب أُنشئ بنفس البريد بين التحقق أعلاه وهذه المحاولة
-        // (مثلاً تسجيل عادي متزامن) — أعد القراءة بدل فشل الطلب بالكامل.
+        // (مثلاً تسجيل عادي متزامن) — أعد القراءة بدل فشل الطلب بالكامل،
+        // لكن بنفس سياسة الفرع الرئيسي: لا جلسة لحساب password أُنشئ
+        // بالتوازي عبر OAuth Google لم يثبت ملكية كلمة مروره أبداً.
         const [race] = await db.select().from(users).where(eq(users.email, profile.email)).limit(1);
         if (race) {
+          if (race.authProvider !== 'google') {
+            throw conflict(
+              'auth/google-email-taken',
+              'An account with this email already exists — log in with your password instead',
+            );
+          }
           const session = await createSession(race.id);
           return { user: toAppUser(race), session };
         }

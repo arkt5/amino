@@ -1,11 +1,11 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import { env } from '../../lib/env';
-import { badRequest, unauthorized } from '../../lib/errors';
-import { generateOpaqueToken } from '../../lib/crypto';
-import { buildGoogleAuthUrl } from '../../lib/googleOAuth';
-import { handleGoogleCallback } from './google';
-import { accessCookieName, authenticate, refreshCookieName } from './middleware';
-import { confirmPasswordReset, requestPasswordReset } from './passwordReset';
+import { env } from '../../lib/env.js';
+import { badRequest, unauthorized } from '../../lib/errors.js';
+import { generateOpaqueToken } from '../../lib/crypto.js';
+import { buildGoogleAuthUrl } from '../../lib/googleOAuth.js';
+import { handleGoogleCallback } from './google.js';
+import { accessCookieName, authenticate, refreshCookieName } from './middleware.js';
+import { confirmPasswordReset, requestPasswordReset } from './passwordReset.js';
 import {
   changePasswordSchema,
   deleteAccountSchema,
@@ -14,7 +14,7 @@ import {
   passwordResetRequestSchema,
   registerSchema,
   verifyPasswordSchema,
-} from './schema';
+} from './schema.js';
 import {
   changePassword,
   deleteAccount,
@@ -24,7 +24,7 @@ import {
   revokeSession,
   verifyPasswordOnly,
   type SessionTokens,
-} from './service';
+} from './service.js';
 
 const BASE_COOKIE_OPTIONS = {
   httpOnly: true,

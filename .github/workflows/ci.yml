@@ -1,8 +1,8 @@
 # سير عمل CI أول نسخة (P3.1 بخطة الجاهزية للـOpen Source). مكتوب يدوياً بناءً
-# على أوامر package.json الفعلية — لم يُشغَّل فعلياً على GitHub بعد (لا وصول
-# GitHub من بيئة التنفيذ التي كتبته). أول اعتماد عليه بـP6.2 (فحص clone نظيف)
-# يجب أن يتضمن تشغيله فعلياً والتحقق من اللون الأخضر قبل اعتباره بوابة إلزامية
-# لأي PR — لا تفترض نجاحه لمجرد صحة الصياغة.
+# على أوامر package.json الفعلية — كل مكافئات أوامره شُغّلت محلياً بنجاح
+# (2026-12-10: check:fast + build×2 + test:api ‏453 + test:permissions ‏28/28
+# + test:ui ‏10/10)، لكن أول اعتماد حقيقي عليه يبقى تشغيله الفعلي على GitHub
+# بعد أول push والتحقق من اللون الأخضر قبل اعتباره بوابة إلزامية لأي PR.
 
 name: CI
 
@@ -17,6 +17,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  secret-scan:
+    name: Gitleaks secret scan (P1.1 gate)
+    # gitleaks-action v2 على أحداث PR يستدعي GET /pulls/:n/commits — بلا هذه
+    # الصلاحية يفشل بـ403 "Resource not accessible by integration" (وُجد حياً
+    # بتشغيلات PRs تحديثات Dependabot بينما ينجح على push إلى main).
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   static-checks:
     name: Typecheck + Lint + Unit tests (no live services)
     runs-on: ubuntu-latest
@@ -72,6 +89,7 @@ jobs:
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
+      - run: npm ci
       - run: npm --prefix backend ci
       - run: npm --prefix backend run build
       - run: npm --prefix backend run db:migrate
@@ -80,6 +98,7 @@ jobs:
       - name: Wait for backend /health
         run: npx wait-on http://localhost:8080/health --timeout 30000
       - run: npm run test:api
+      - run: npm run test:permissions
 
   # ملاحظة: اختبارات Playwright (test:e2e) تحتاج أيضاً تشغيل الواجهة
   # (vite preview) مع backend حي، وتثبيت متصفحات Playwright

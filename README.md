@@ -4,9 +4,8 @@
 باكند Fastify مستقل عبر REST API، وتخزين وسائط عبر Cloudinary.
 
 > **ملاحظة حالة المشروع:** هذا المستودع قيد تجهيزه للنشر كمفتوح المصدر — راجع
-> [`OPEN_SOURCE_READINESS_PLAN.md`](./OPEN_SOURCE_READINESS_PLAN.md) للحالة
-> الكاملة قبل الاعتماد عليه بالإنتاج. **لا ترخيص مُختار بعد** (انظر قسم الترخيص
-> أدناه) — لا تستخدم الكود تجارياً أو تُعيد توزيعه قبل إضافة ملف `LICENSE`.
+> [`OPEN_SOURCE_READINESS_STATUS.md`](./OPEN_SOURCE_READINESS_STATUS.md) للحالة
+> الكاملة قبل الاعتماد عليه بالإنتاج. الترخيص: **MIT** (انظر قسم الترخيص أدناه).
 
 ## البنية التقنية
 
@@ -14,7 +13,7 @@
 |---|---|
 | الواجهة | React 19 + TypeScript + Vite 6 + Tailwind CSS v4 + react-router-dom |
 | الباكند | Fastify + TypeScript + Zod (تحقق المدخلات) |
-| قاعدة البيانات | PostgreSQL + Drizzle ORM (migrations بـ`backend/drizzle`) |
+| قاعدة البيانات | PostgreSQL + Drizzle ORM (migrations بـ`backend/src/db/migrations`) |
 | المصادقة | جلسة بكوكيز (access/refresh) + تسجيل دخول Google OAuth اختياري |
 | الوسائط | Cloudinary (رفع مباشر غير موقَّع من المتصفح) |
 | البريد | SMTP (افتراضياً Mailpit محلياً بالتطوير) |
@@ -78,14 +77,14 @@ npm run dev                     # http://localhost:3000
   [`docs/security-spec.md`](./docs/security-spec.md) — الصلاحيات والأمان
   (سجل تراكمي ناقص عمداً — راجع حالة كل بند قبل الاعتماد عليه)
 - [`docs/testing.md`](./docs/testing.md) — دليل الاختبار الكامل
+- [`docs/media-policy.md`](./docs/media-policy.md) — سياسة الوسائط وCloudinary والحذف
 - [`backend/API.md`](./backend/API.md) — مرجع نقاط الـAPI
 
 ## الترخيص
 
-**لم يُختر ترخيص بعد.** هذا قرار يخص مالك المشروع حصراً (تبعات قانونية حقيقية
-على كيفية استخدام/إعادة توزيع الكود). راجع
-[`OPEN_SOURCE_READINESS_PLAN.md`](./OPEN_SOURCE_READINESS_PLAN.md) لملخص
-الخيارات الشائعة (MIT، Apache-2.0، GPL-3.0 وغيرها) قبل اتخاذ القرار.
+**MIT** — انظر ملف [`LICENSE`](./LICENSE). اختير بتفويض مالك المشروع (٢٠٢٦-١٢-١٠)
+لأقصى سهولة استخدام/تعديل/إعادة توزيع، بعد التحقق آلياً من توافق تراخيص كل
+التبعيات (لا copyleft قوي بأي شجرة — التفاصيل بـ`docs/LICENSE-DECISION.md`).
 
 ## المساهمة
 

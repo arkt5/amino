@@ -1,6 +1,6 @@
 import { bigint, index, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
-import { communities } from './communities';
-import { users } from './users';
+import { communities } from './communities.js';
+import { users } from './users.js';
 
 export interface PollOptionColumn {
   id: string;

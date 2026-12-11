@@ -1,11 +1,11 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { chatMembers, chats, messages } from '../../db/schema/chat';
-import { communityMemberships } from '../../db/schema/communities';
-import { forbidden, notFound } from '../../lib/errors';
-import { generateId } from '../../lib/ids';
-import { getChannel } from '../../realtime/channel';
-import type { SendMediaMessageInput, SendMessageInput } from './schema';
+import { db } from '../../db/client.js';
+import { chatMembers, chats, messages } from '../../db/schema/chat.js';
+import { communityMemberships } from '../../db/schema/communities.js';
+import { forbidden, notFound } from '../../lib/errors.js';
+import { generateId } from '../../lib/ids.js';
+import { getChannel } from '../../realtime/channel.js';
+import type { SendMediaMessageInput, SendMessageInput } from './schema.js';
 
 export interface ChatMessageResponse {
   id: string;

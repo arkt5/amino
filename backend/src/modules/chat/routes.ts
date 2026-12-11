@@ -1,13 +1,13 @@
 import type { FastifyInstance } from 'fastify';
-import { authenticate } from '../auth/middleware';
-import { badRequest, notFound } from '../../lib/errors';
-import { getChannel } from '../../realtime/channel';
-import { openSseStream } from '../../realtime/stream';
-import { authenticateIfPresent } from './optionalAuth';
-import { assertCanReadChat } from './readAccess';
-import { getMembership, getMembersPage, getMembersPreview, updateMembership } from './chatMembers';
-import { joinChat, leaveChat } from './membership';
-import { getMyChatsInCommunity } from './myChats';
+import { authenticate } from '../auth/middleware.js';
+import { badRequest, notFound } from '../../lib/errors.js';
+import { getChannel } from '../../realtime/channel.js';
+import { openSseStream } from '../../realtime/stream.js';
+import { authenticateIfPresent } from './optionalAuth.js';
+import { assertCanReadChat } from './readAccess.js';
+import { getMembership, getMembersPage, getMembersPreview, updateMembership } from './chatMembers.js';
+import { joinChat, leaveChat } from './membership.js';
+import { getMyChatsInCommunity } from './myChats.js';
 import {
   acceptCoHostInvite,
   banMember,
@@ -18,7 +18,7 @@ import {
   kickMember,
   removeCoHost,
   setChatHost,
-} from './ownership';
+} from './ownership.js';
 import {
   assertCanReadMessages,
   chatMessagesChannelKey,
@@ -28,8 +28,8 @@ import {
   sendAudioMessage,
   sendImageMessage,
   sendMessage,
-} from './messages';
-import { acceptChatRequest, createPrivateChat, leavePrivateChatWithNotice } from './privateChat';
+} from './messages.js';
+import { acceptChatRequest, createPrivateChat, leavePrivateChatWithNotice } from './privateChat.js';
 import {
   banMemberSchema,
   chatMembersPageQuerySchema,
@@ -43,8 +43,8 @@ import {
   setChatHostSchema,
   updateChatMembershipSchema,
   updateChatSchema,
-} from './schema';
-import { createPublicChat, deleteChat, getChat, getPublicChatsPage, updateChat } from './service';
+} from './schema.js';
+import { createPublicChat, deleteChat, getChat, getPublicChatsPage, updateChat } from './service.js';
 
 export async function chatRoutes(app: FastifyInstance): Promise<void> {
   app.post('/communities/:communityId/chats', { preHandler: authenticate }, async (request, reply) => {

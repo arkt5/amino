@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { chatMembers, chats } from '../../db/schema/chat';
-import { toChatResponse, type ChatResponse } from './service';
+import { db } from '../../db/client.js';
+import { chatMembers, chats } from '../../db/schema/chat.js';
+import { toChatResponse, type ChatResponse } from './service.js';
 
 export interface MyChatsResult {
   chats: ChatResponse[];

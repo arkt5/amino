@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { communityFollows, communityMemberships } from '../../db/schema/index';
-import { badRequest, notFound } from '../../lib/errors';
+import { db } from '../../db/client.js';
+import { communityFollows, communityMemberships } from '../../db/schema/index.js';
+import { badRequest, notFound } from '../../lib/errors.js';
 
 /**
  * متابعة عضو داخل منتدى واحد — منفصلة عمداً عن نظام المتابعة العام

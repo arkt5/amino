@@ -1,11 +1,11 @@
 import { and, desc, eq, lt, or } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { communityMemberships } from '../../db/schema/communities';
-import { posts, type BlogBlockColumn, type PollOptionColumn } from '../../db/schema/posts';
-import { badRequest, forbidden, notFound } from '../../lib/errors';
-import { generateId } from '../../lib/ids';
-import { getUserRole } from '../communities/membership';
-import type { CreatePostInput } from './schema';
+import { db } from '../../db/client.js';
+import { communityMemberships } from '../../db/schema/communities.js';
+import { posts, type BlogBlockColumn, type PollOptionColumn } from '../../db/schema/posts.js';
+import { badRequest, forbidden, notFound } from '../../lib/errors.js';
+import { generateId } from '../../lib/ids.js';
+import { getUserRole } from '../communities/membership.js';
+import type { CreatePostInput } from './schema.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

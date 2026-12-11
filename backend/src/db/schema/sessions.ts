@@ -1,5 +1,5 @@
 import { bigint, pgTable, text } from 'drizzle-orm/pg-core';
-import { users } from './users';
+import { users } from './users.js';
 
 // رمز جلسة معتم (opaque) خادمي بالكامل — لا JWT، انظر تبرير القرار بالتقرير
 // المعتمَد (القسم "المصادقة"). تُخزَّن تجزئة الرمزين لا القيمة الخام، بحيث

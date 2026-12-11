@@ -1,9 +1,9 @@
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { userFollows, users } from '../../db/schema/users';
-import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
-import { getLevelProgress, DAILY_LOGIN_XP } from '../../lib/xpLevel';
-import { isUniqueViolation } from '../auth/service';
+import { db } from '../../db/client.js';
+import { userFollows, users } from '../../db/schema/users.js';
+import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
+import { getLevelProgress, DAILY_LOGIN_XP } from '../../lib/xpLevel.js';
+import { isUniqueViolation } from '../auth/service.js';
 
 export interface PublicUserProfile {
   uid: string;

@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gt } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { communityMemberships, communityRoles } from '../../db/schema/index';
-import type { CommunityRole } from './membership';
+import { db } from '../../db/client.js';
+import { communityMemberships, communityRoles } from '../../db/schema/index.js';
+import type { CommunityRole } from './membership.js';
 
 export interface CommunityLeaderRef {
   uid: string;

@@ -3,18 +3,18 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import Fastify from 'fastify';
 import rateLimit from '@fastify/rate-limit';
-import { env } from './lib/env';
-import { ApiError } from './lib/errors';
-import { queryClient } from './db/client';
-import { isTestDatabaseName } from './lib/testDatabaseGuard';
-import { authRoutes } from './modules/auth/routes';
-import { chatRoutes } from './modules/chat/routes';
-import { communitiesRoutes } from './modules/communities/routes';
-import { presenceRoutes } from './modules/presence/routes';
-import { postsRoutes } from './modules/posts/routes';
-import { searchRoutes } from './modules/search/routes';
-import { profileRoutes } from './modules/profile/routes';
-import { settingsRoutes } from './modules/settings/routes';
+import { env } from './lib/env.js';
+import { ApiError } from './lib/errors.js';
+import { queryClient } from './db/client.js';
+import { isTestDatabaseName } from './lib/testDatabaseGuard.js';
+import { authRoutes } from './modules/auth/routes.js';
+import { chatRoutes } from './modules/chat/routes.js';
+import { communitiesRoutes } from './modules/communities/routes.js';
+import { presenceRoutes } from './modules/presence/routes.js';
+import { postsRoutes } from './modules/posts/routes.js';
+import { searchRoutes } from './modules/search/routes.js';
+import { profileRoutes } from './modules/profile/routes.js';
+import { settingsRoutes } from './modules/settings/routes.js';
 
 // P2.3 (خطة الجاهزية للـOpen Source): حارس — إن أُقلع الخادم بـNODE_ENV=test يجب
 // أن يحتوي *اسم قاعدة البيانات نفسه* (لا كامل الرابط) على "test"، لمنع تشغيل

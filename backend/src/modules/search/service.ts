@@ -1,7 +1,7 @@
 import { or, sql } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { users } from '../../db/schema/users';
-import { searchCommunities as searchCommunitiesService } from '../communities/service';
+import { db } from '../../db/client.js';
+import { users } from '../../db/schema/users.js';
+import { searchCommunities as searchCommunitiesService } from '../communities/service.js';
 
 export interface SearchResultItem {
   id: string;

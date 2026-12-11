@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, check, index, integer, pgTable, primaryKey, text, uniqueIndex } from 'drizzle-orm/pg-core';
-import { communities } from './communities';
-import { users } from './users';
+import { communities } from './communities.js';
+import { users } from './users.js';
 
 export const chats = pgTable('chats', {
   id: text('id').primaryKey(),

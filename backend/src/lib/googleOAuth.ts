@@ -1,5 +1,5 @@
-import { env } from './env';
-import { badRequest } from './errors';
+import { env } from './env.js';
+import { badRequest } from './errors.js';
 
 const AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';

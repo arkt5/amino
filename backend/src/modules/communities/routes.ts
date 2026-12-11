@@ -1,19 +1,19 @@
 import type { FastifyInstance } from 'fastify';
-import { authenticate } from '../auth/middleware';
-import { badRequest, notFound } from '../../lib/errors';
-import { openSseStream } from '../../realtime/stream';
-import { getChannel } from '../../realtime/channel';
+import { authenticate } from '../auth/middleware.js';
+import { badRequest, notFound } from '../../lib/errors.js';
+import { openSseStream } from '../../realtime/stream.js';
+import { getChannel } from '../../realtime/channel.js';
 import {
   checkIsFollowingCommunityMember,
   followCommunityMember,
   getCommunityFollowersIds,
   getCommunityFollowingIds,
   unfollowCommunityMember,
-} from './follow';
-import { getCommunityLeaders, getMembersPage, getNewMembers } from './members';
-import { getMembership, joinCommunity, kickMember, leaveCommunity, userCommunitiesChannelKey } from './membership';
-import { listMyCommunities } from './myCommunities';
-import { updateCommunityProfile } from './profile';
+} from './follow.js';
+import { getCommunityLeaders, getMembersPage, getNewMembers } from './members.js';
+import { getMembership, joinCommunity, kickMember, leaveCommunity, userCommunitiesChannelKey } from './membership.js';
+import { listMyCommunities } from './myCommunities.js';
+import { updateCommunityProfile } from './profile.js';
 import {
   addWallCommentSchema,
   communityProfileUpdateSchema,
@@ -25,9 +25,9 @@ import {
   wallCommentParamsSchema,
   wallParamsSchema,
   wallQuerySchema,
-} from './schema';
-import { createCommunity, getCommunityById, listCommunities, searchCommunities } from './service';
-import { addWallComment, deleteWallComment, getWallCommentsPage } from './wall';
+} from './schema.js';
+import { createCommunity, getCommunityById, listCommunities, searchCommunities } from './service.js';
+import { addWallComment, deleteWallComment, getWallCommentsPage } from './wall.js';
 
 
 export async function communitiesRoutes(app: FastifyInstance): Promise<void> {

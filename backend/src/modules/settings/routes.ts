@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
-import { authenticate } from '../auth/middleware';
-import { badRequest } from '../../lib/errors';
-import { updateChatPermissionSchema, updateNotificationsSchema } from './schema';
-import { getUserSettings, unblockUser, updateChatPermission, updateNotifications } from './service';
+import { authenticate } from '../auth/middleware.js';
+import { badRequest } from '../../lib/errors.js';
+import { updateChatPermissionSchema, updateNotificationsSchema } from './schema.js';
+import { getUserSettings, unblockUser, updateChatPermission, updateNotifications } from './service.js';
 
 export async function settingsRoutes(app: FastifyInstance): Promise<void> {
   app.get('/me/settings', { preHandler: authenticate }, async (request) => {
