@@ -1,5 +1,6 @@
-# فحص تحديثات تبعيات تلقائي (P3.2). جاهز بنيوياً — يُفعَّل تلقائياً على GitHub
-# بمجرد وجود هذا الملف على الفرع الافتراضي بعد أول push (P6.1)، بلا أي خطوة إضافية.
+# فحص تحديثات تبعيات تلقائي (P3.2). مفعَّل فعلياً على GitHub منذ أول push.
+# القفزات الكبرى المدرجة بـignore كسرت CI فعلياً عند تجربتها كـPRs مقترحة
+# (أُغلقت #3 و#6 و#7 و#12) — تُتبنّى لاحقاً عمداً بمهام ترقية مخططة، لا كتحديثات آلية.
 version: 2
 updates:
   - package-ecosystem: 'npm'
@@ -7,11 +8,23 @@ updates:
     schedule:
       interval: 'weekly'
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: '@vitejs/plugin-react'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: 'npm'
     directory: '/backend'
     schedule:
       interval: 'weekly'
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@fastify/cors'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:
