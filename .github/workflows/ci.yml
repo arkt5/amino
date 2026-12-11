@@ -27,7 +27,7 @@ jobs:
       pull-requests: read
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: gitleaks/gitleaks-action@v2
@@ -38,7 +38,7 @@ jobs:
     name: Typecheck + Lint + Unit tests (no live services)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'
@@ -84,7 +84,7 @@ jobs:
       SMTP_FROM: no-reply@amino.local
       PASSWORD_RESET_BASE_URL: http://localhost:3000/reset-password
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'

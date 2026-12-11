@@ -15,9 +15,9 @@
     "db:reset-test": "node scripts/reset-test-db.mjs"
   },
   "dependencies": {
-    "@fastify/cookie": "^11.0.2",
+    "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^10.0.2",
-    "@fastify/helmet": "^13.1.1",
+    "@fastify/helmet": "^13.2.1",
     "@fastify/rate-limit": "^11.2.0",
     "@node-rs/argon2": "^2.0.2",
     "dotenv": "^17.2.3",
