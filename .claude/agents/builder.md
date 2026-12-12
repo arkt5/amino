@@ -51,7 +51,7 @@ model: opus
 - `npm run lint` صفر أخطاء فعلياً — لا ادّعاء.
 - مسح `grep` للنطاق (بقايا كود قديم) وللألوان على كامل `src/` (القسم ٨)، ليس الملفات الملموسة فقط.
 - تحديثات الوثائق اللازمة (`docs/security-spec.md`, `docs/backend-migration.md`, `CLAUDE.md`) مكتوبة بنفسك أثناء العمل إن كنت الأقرب لتفاصيلها التقنية — أو مدوَّنة بدقة بملخصك ليكتبها `doc-reporter`.
-- ترجمات كل نص ظاهر جديد بالثلاث لغات (ar/en/ru) بـ`core/i18n/translations.ts`.
+- ترجمات كل نص ظاهر جديد بالثلاث لغات (ar/en/ru) داخل `src/core/i18n/translations/` (ملفات النطاقات + `types.ts`؛ مدخل التصدير العام يبقى `src/core/i18n/translations/index.ts` — و`translations.ts` شيم إعادة تصدير رفيع فقط).
 
 ## عند التسليم لوكيل التوثيق
 

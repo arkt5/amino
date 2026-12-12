@@ -9,7 +9,8 @@ Use this skill for browser-based verification and UI test changes in this reposi
 
 ## Use the existing test setup
 
-- Read `playwright.config.ts`, the relevant `tests/ui` spec, and `UI-TEST-LOG.md` before changing or running UI tests.
+- Read `playwright.config.ts`, the relevant `tests/ui` spec, `tests/ui/helpers.ts` (shared diagnostics/logging/upload helpers), and `UI-TEST-LOG.md` before changing or running UI tests. The suite is one `describe` with a test per flow sharing setup via `beforeAll` — run the full file for cross-flow scenarios, a single flow only when its prerequisites already exist in the test DB.
+- CI runs this suite in the `e2e` job against a production preview build (`vite preview` with `VITE_API_URL` baked at build time) plus the local mail stub (`scripts/mailpit-stub.mjs`); locally, `npm run dev` works too — mirror the CI mode when validating build-related failures.
 - Use the existing Node.js/TypeScript setup with `@playwright/test`. Do not add a Python Playwright setup or another browser-testing dependency.
 - The configured test directory is `tests/ui`, the browser is headless Chromium, and artifacts are written under `tests/ui/artifacts`.
 - Run the narrowest relevant test with `npx playwright test <spec-or-grep>`; use the full UI suite only when required by the task.
