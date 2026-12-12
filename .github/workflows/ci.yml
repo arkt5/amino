@@ -139,6 +139,11 @@ jobs:
         env:
           # بلا هذا يفشل تحميل التطبيق الإنتاجي صراحة (api.ts) — مقصود وليس التفافاً حوله.
           VITE_API_URL: http://localhost:8080
+          # قيم وهمية للبناء فقط: رفع الوسائط بالاختبار يُعترض محلياً (route mock)
+          # ولا يتصل بـCloudinary حقيقي أصلاً، لكن غيابهما يجعل mediaService
+          # يرمي CloudinaryNotConfiguredError قبل أي شبكة (فشل تدفق 2 أول تشغيل CI).
+          VITE_CLOUDINARY_CLOUD_NAME: ci-test-cloud
+          VITE_CLOUDINARY_UPLOAD_PRESET: ci-test-preset
         run: |
           npm --prefix backend run build
           npm run build
