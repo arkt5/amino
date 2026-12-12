@@ -107,7 +107,11 @@ export function isExpectedBrowserNoise(event: EvidenceEvent, events: EvidenceEve
   if (event.kind === 'requestfailed' && event.detail.includes('https://example.invalid/icon.png')) return true;
   if (event.kind === 'requestfailed'
     && event.detail.includes('GET http://localhost:8080/me/communities/stream: net::ERR_ABORTED')) return true;
-  if (event.kind === 'console.error' && iconNoise && event.detail.includes('net::ERR_TUNNEL_CONNECTION_FAILED')) return true;
+  // Placeholder-icon load failures surface differently per environment:
+  // ERR_TUNNEL_CONNECTION_FAILED behind a proxy, ERR_NAME_NOT_RESOLVED on
+  // direct-DNS runners (observed on GitHub Actions) — both are the same
+  // expected failure of the example.invalid placeholder, gated by iconNoise.
+  if (event.kind === 'console.error' && iconNoise && /net::ERR_(TUNNEL_CONNECTION_FAILED|NAME_NOT_RESOLVED|INTERNET_DISCONNECTED)/.test(event.detail)) return true;
   if (event.kind === 'console.error' && authNoise && event.detail.includes('401 (Unauthorized)')) return true;
   return false;
 }
@@ -138,7 +142,7 @@ export function evidenceSince(offsets: number[], eventLogs: EvidenceEvent[][]): 
   );
   if (iconNoise.length) knownNoise.add('Known API-test placeholder icon failed to load.');
   const genericIconLoadErrors = iconNoise.length
-    ? events.filter((event) => event.kind === 'console.error' && event.detail.includes('net::ERR_TUNNEL_CONNECTION_FAILED'))
+    ? events.filter((event) => event.kind === 'console.error' && /net::ERR_(TUNNEL_CONNECTION_FAILED|NAME_NOT_RESOLVED|INTERNET_DISCONNECTED)/.test(event.detail))
     : [];
   if (genericIconLoadErrors.length) {
     knownNoise.add('Generic resource-load console errors occurred alongside the known placeholder-icon failures.');

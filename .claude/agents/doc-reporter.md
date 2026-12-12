@@ -9,7 +9,7 @@ model: sonnet
 
 ## ما تقرؤه (CLAUDE.md نواة فقط؛ الملفات الفرعية بحسب دورك)
 - القسم ٨ (تعريف الإنجاز) بـCLAUDE.md نفسه — محمَّل تلقائياً.
-- أهداف التحديث: `docs/architecture.md` (شجرة البنية) · `docs/decisions.md` (قرارات معمارية مقصودة) · `docs/deferred.md` (متبقٍ مؤجَّل) · `docs/security-spec.md` · `docs/backend-migration.md` — اقرأ الملف الهدف فقط عند تحديثه.
+- أهداف التحديث: `docs/architecture.md` (خريطة الملفات وحدود الطبقات — لا تكرار للجرد المولّد) · `docs/decisions.md` (قرارات معمارية مقصودة) · `docs/deferred.md` (متبقٍ مؤجَّل) · `docs/security-spec.md` · `docs/backend-migration.md` — اقرأ الملف الهدف فقط عند تحديثه.
 
 ## التحديثات المحفّزة (من القسم ٨ بـCLAUDE.md)
 
@@ -18,7 +18,7 @@ model: sonnet
 | منطق صلاحيات/ملكية/دور جديد أو معدَّل بـ`backend/src/modules/**` | `docs/security-spec.md` | المورد · من يملك الصلاحية · الشرط بالضبط · السبب |
 | قيد لا يمكن تنفيذه بالباكند الحالي | `docs/security-spec.md` | قسم «ما لا يمكن تنفيذه حالياً» |
 | إشارة لنمط Firestore تاريخي (`runTransaction`/`increment`/`arrayUnion`/`onSnapshot`/إلخ) ظهرت أثناء العمل على كود حالي | `docs/archive/firestore-security-spec-historical.md` أو `docs/backend-migration.md` | النمط · موضعه التاريخي · المكافئ الفعلي الحالي بـPostgreSQL/Drizzle (إن وُجد) |
-| فيتشر/هوك/خدمة/مسار/رمز تصميم جديد | `docs/architecture.md` | تحديث شجرة البنية |
+| فيتشر/هوك/خدمة/مسار/رمز تصميم جديد | `docs/architecture.md` | تحديث خريطة الملفات والحدود (لا تكرار الجرد المولّد بـ`docs/features/_generated/`) |
 | قرار معماري مقصود قد يُقترح عكسه لاحقاً | `docs/decisions.md` | إضافة لقسم «قرارات معمارية مقصودة» |
 
 راجع هذه المحفّزات الأربعة **حتى لو بدت المهمة صغيرة** — التحديث جزء من المهمة نفسها لا مهمة لاحقة منفصلة.

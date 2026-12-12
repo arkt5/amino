@@ -22,4 +22,4 @@
 
 ## ملاحظة على الوثائق القديمة
 
-`docs/architecture.md` و`docs/backend-migration.md` يحتويان أجزاء تاريخية تصف مرحلة Firebase/Firestore السابقة. لا تعتبر تلك الأوصاف دليلاً على أن Firebase ما زال مصدر البيانات الحالي؛ راجع `CLAUDE.md` والكود الحي ووثائق الأقسام في هذا السجل قبل اتخاذ قرار تنفيذي.
+`docs/architecture.md` يصف المعمارية الحالية، بينما `docs/archive/architecture-firebase-era.md` و`docs/backend-migration.md` يحتويان أجزاء تاريخية تصف مرحلة Firebase/Firestore السابقة. لا تعتبر تلك الأوصاف المؤرشفة دليلاً على أن Firebase ما زال مصدر البيانات الحالي؛ راجع `CLAUDE.md` والكود الحي ووثائق الأقسام في هذا السجل قبل اتخاذ قرار تنفيذي.
